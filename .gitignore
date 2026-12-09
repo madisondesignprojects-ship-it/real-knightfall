@@ -1,0 +1,11 @@
+# Godot
+.godot/
+dist-web/
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor backups
+*.bak
