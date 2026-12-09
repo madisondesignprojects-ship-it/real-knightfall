@@ -777,6 +777,202 @@ tile_road().save("tile_road.png", 4)
 tile_sidewalk().save("tile_sidewalk.png", 4)
 print("tiles done")
 
+# ---------------- chapter 2: the created character ----------------
+# Hero bases carry NO hair and NO eyes — those come from the tintable
+# overlays below, so any chosen hairstyle / hair colour / eye shape /
+# eye colour works without baked variants. Head geometry matches boy()
+# exactly (rows 1-7, x 5-10), so overlays align on every frame.
+DRESS_GIRL = (168, 82, 72, 255)
+DRESS_GIRL_D = (132, 60, 52, 255)
+HAIR_W = (255, 255, 255, 255)      # overlay white: tinted at runtime
+HAIR_W_D = (208, 208, 208, 255)    # overlay shade
+
+def hero_base(sex, direc, frame):
+    """Created character on a 16x24 grid, no hair, no eyes. frame 0=stand,
+    1=left step, 2=right step. Girl wears a flared dress; boy the blue
+    shirt and jeans from Chapter 1."""
+    cv = C(16, 24)
+    is_girl = sex == 'girl'
+    top = DRESS_GIRL if is_girl else SHIRT
+    top_d = DRESS_GIRL_D if is_girl else SHIRT_D
+    # legs — vary by frame (jeans for the boy, skin under the dress hem)
+    leg_c = SKIN if is_girl else JEANS
+    if direc == 'down':
+        if frame == 0:
+            cv.rect(5, 15, 2, 7, leg_c); cv.rect(9, 15, 2, 7, leg_c)
+            cv.rect(4, 22, 3, 2, SHOE);  cv.rect(9, 22, 3, 2, SHOE)
+        elif frame == 1:
+            cv.rect(4, 15, 2, 7, leg_c); cv.rect(9, 15, 2, 5, leg_c)
+            cv.rect(3, 22, 3, 2, SHOE);  cv.rect(9, 20, 3, 2, SHOE)
+        else:
+            cv.rect(5, 15, 2, 5, leg_c); cv.rect(10, 15, 2, 7, leg_c)
+            cv.rect(5, 20, 3, 2, SHOE);  cv.rect(10, 22, 3, 2, SHOE)
+        # arms
+        cv.rect(3, 9, 2, 5, top); cv.rect(3, 14, 2, 1, SKIN)
+        cv.rect(11, 9, 2, 5, top); cv.rect(11, 14, 2, 1, SKIN)
+        if frame != 0:
+            cv.rect(3, 14, 2, 1, top)
+            arm_l = 13 if frame == 1 else 15
+            arm_r = 15 if frame == 1 else 13
+            cv.set(3, arm_l, SKIN); cv.set(4, arm_l, SKIN)
+            cv.set(11, arm_r, SKIN); cv.set(12, arm_r, SKIN)
+        # torso
+        if is_girl:
+            cv.rect(5, 8, 6, 4, top)
+            cv.rect(4, 12, 8, 4, top)
+            cv.rect(3, 16, 10, 4, top)
+            cv.rect(4, 12, 8, 1, top_d)   # waist seam
+        else:
+            cv.rect(5, 8, 6, 7, top)
+            cv.rect(5, 8, 6, 1, top_d)
+            cv.rect(7, 9, 2, 5, top_d)
+            cv.set(7, 10, WHITE); cv.set(7, 12, WHITE)
+            cv.set(8, 10, WHITE); cv.set(8, 12, WHITE)
+        # neck + head (no eyes, no hair — overlays add them)
+        cv.rect(7, 7, 2, 1, SKIN)
+        cv.rect(6, 5, 4, 3, SKIN)
+        cv.hline(7, 7, 2, SKIN_D)          # mouth
+    elif direc == 'up':
+        if frame == 0:
+            cv.rect(5, 15, 2, 7, leg_c); cv.rect(9, 15, 2, 7, leg_c)
+            cv.rect(4, 22, 3, 2, SHOE);  cv.rect(9, 22, 3, 2, SHOE)
+        elif frame == 1:
+            cv.rect(4, 15, 2, 7, leg_c); cv.rect(9, 15, 2, 5, leg_c)
+            cv.rect(3, 22, 3, 2, SHOE);  cv.rect(9, 20, 3, 2, SHOE)
+        else:
+            cv.rect(5, 15, 2, 5, leg_c); cv.rect(10, 15, 2, 7, leg_c)
+            cv.rect(5, 20, 3, 2, SHOE);  cv.rect(10, 22, 3, 2, SHOE)
+        cv.rect(3, 9, 2, 5, top); cv.rect(3, 14, 2, 1, SKIN)
+        cv.rect(11, 9, 2, 5, top); cv.rect(11, 14, 2, 1, SKIN)
+        if is_girl:
+            cv.rect(5, 8, 6, 4, top)
+            cv.rect(4, 12, 8, 4, top)
+            cv.rect(3, 16, 10, 4, top)
+            cv.rect(4, 12, 8, 1, top_d)
+        else:
+            cv.rect(5, 8, 6, 7, top)
+            cv.rect(5, 8, 6, 1, top_d)
+            cv.rect(7, 9, 2, 4, top_d)
+        # back of head: bare skin (hair overlay covers it)
+        cv.rect(6, 5, 4, 3, SKIN)
+        cv.rect(7, 7, 2, 1, SKIN)          # neck
+    else:  # side, facing right
+        if frame == 0:
+            cv.rect(5, 15, 2, 7, leg_c); cv.rect(8, 15, 2, 7, leg_c)
+            cv.rect(4, 22, 3, 2, SHOE);  cv.rect(8, 22, 4, 2, SHOE)
+        elif frame == 1:
+            cv.rect(5, 15, 2, 5, leg_c); cv.rect(9, 15, 2, 7, leg_c)
+            cv.rect(4, 20, 3, 2, SHOE);  cv.rect(9, 22, 4, 2, SHOE)
+        else:
+            cv.rect(4, 15, 2, 7, leg_c); cv.rect(8, 15, 2, 5, leg_c)
+            cv.rect(3, 22, 4, 2, SHOE);  cv.rect(8, 20, 3, 2, SHOE)
+        arm_y = 14 if frame == 1 else (12 if frame == 2 else 13)
+        cv.rect(6, 9, 2, 4, top)
+        cv.set(6, arm_y, SKIN); cv.set(7, arm_y, SKIN)
+        if is_girl:
+            cv.rect(5, 8, 6, 4, top)
+            cv.rect(4, 12, 8, 4, top)
+            cv.rect(3, 16, 10, 4, top)
+            cv.rect(4, 12, 8, 1, top_d)
+        else:
+            cv.rect(5, 8, 6, 7, top)
+            cv.rect(5, 8, 6, 1, top_d)
+            cv.set(9, 11, WHITE)
+        # head in profile, facing right (no eye — overlay adds it)
+        cv.rect(6, 5, 4, 3, SKIN)
+        cv.set(10, 6, SKIN)                # nose
+        cv.set(10, 7, SKIN_D)              # chin
+    return cv
+
+def hair_overlay(style, direc):
+    """Hair only, drawn white so Godot can tint it any colour at runtime.
+    Same head geometry as hero_base, so it aligns on every frame."""
+    cv = C(16, 24)
+    if direc == 'down':
+        cv.rect(6, 1, 4, 1, HAIR_W)
+        cv.rect(5, 2, 6, 2, HAIR_W)
+        cv.rect(5, 4, 1, 2, HAIR_W); cv.rect(10, 4, 1, 2, HAIR_W)
+        cv.rect(6, 4, 1, 1, HAIR_W); cv.rect(9, 4, 1, 1, HAIR_W)
+        cv.set(7, 4, HAIR_W_D); cv.set(8, 4, HAIR_W_D)
+        if style == 'long':
+            cv.rect(5, 4, 1, 7, HAIR_W); cv.rect(10, 4, 1, 7, HAIR_W)
+        elif style == 'ponytail':
+            cv.rect(11, 3, 2, 8, HAIR_W)
+        elif style == 'bun':
+            cv.disc(8, 0, 1, HAIR_W)
+            cv.set(7, 0, HAIR_W); cv.set(9, 0, HAIR_W)
+    elif direc == 'up':
+        cv.rect(6, 1, 4, 1, HAIR_W)
+        cv.rect(5, 2, 6, 3, HAIR_W)
+        cv.rect(5, 5, 6, 2, HAIR_W)
+        cv.rect(6, 7, 4, 1, HAIR_W_D)      # nape shadow
+        if style == 'long':
+            cv.rect(5, 7, 6, 3, HAIR_W)
+        elif style == 'ponytail':
+            cv.rect(11, 4, 2, 7, HAIR_W)
+        elif style == 'bun':
+            cv.disc(8, 0, 1, HAIR_W)
+            cv.set(7, 0, HAIR_W); cv.set(9, 0, HAIR_W)
+    else:  # side, facing right
+        cv.rect(6, 1, 4, 1, HAIR_W)
+        cv.rect(5, 2, 6, 2, HAIR_W)
+        cv.rect(5, 4, 2, 2, HAIR_W)
+        cv.set(10, 4, HAIR_W); cv.set(10, 5, HAIR_W_D)
+        if style == 'long':
+            cv.rect(3, 4, 2, 7, HAIR_W)
+        elif style == 'ponytail':
+            cv.rect(3, 4, 2, 8, HAIR_W)
+        elif style == 'bun':
+            cv.disc(8, 0, 1, HAIR_W)
+            cv.set(7, 0, HAIR_W); cv.set(9, 0, HAIR_W)
+    return cv
+
+def eyes_overlay(shape, direc):
+    """Eyes only, drawn white so Godot can tint them any colour."""
+    cv = C(16, 24)
+    if direc == 'down':
+        if shape == 'round':
+            cv.set(6, 6, HAIR_W); cv.set(9, 6, HAIR_W)
+        elif shape == 'wide':
+            cv.rect(6, 5, 1, 2, HAIR_W); cv.rect(9, 5, 1, 2, HAIR_W)
+        else:  # narrow: horizontal dashes
+            cv.rect(5, 6, 2, 1, HAIR_W); cv.rect(9, 6, 2, 1, HAIR_W)
+    else:  # side profile, one eye
+        if shape == 'round':
+            cv.set(9, 6, HAIR_W)
+        elif shape == 'wide':
+            cv.rect(9, 5, 1, 2, HAIR_W)
+        else:
+            cv.rect(8, 6, 2, 1, HAIR_W)
+    return cv
+
+def tile_dirt_dark():
+    cv = C(16, 16)
+    base = (52, 38, 28, 255)
+    for y in range(16):
+        for x in range(16):
+            n = periodic_noise(x, y, 6.7) * 8
+            c = shade(base, n)
+            if (x * 7 + y * 11) % 13 == 0:
+                c = shade(base, -18)
+            elif (x * 3 + y * 5) % 17 == 0:
+                c = (92, 86, 76, 255)      # small stone
+            cv.set(x, y, c)
+    return cv
+
+for _sex in ('boy', 'girl'):
+    for _direc in ('down', 'up', 'side'):
+        for _f in range(3):
+            hero_base(_sex, _direc, _f).save(f"hero_{_sex}_{_direc}_{_f}.png", 4)
+for _style in ('short', 'long', 'ponytail', 'bun'):
+    for _direc in ('down', 'up', 'side'):
+        hair_overlay(_style, _direc).save(f"hair_{_style}_{_direc}.png", 4)
+for _shape in ('round', 'wide', 'narrow'):
+    for _direc in ('down', 'side'):
+        eyes_overlay(_shape, _direc).save(f"eyes_{_shape}_{_direc}.png", 4)
+tile_dirt_dark().save("tile_dirt_dark.png", 4)
+print("chapter 2 done")
+
 # ---------------- verify ----------------
 from PIL import Image as _Im
 import collections
