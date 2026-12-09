@@ -91,7 +91,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				player.frozen = false
 			set_objective("Chapter 1 — Complete")
 			get_viewport().set_input_as_handled()
-		return
+			# The book has been opened: dismissing its end screen is the
+			# chapter boundary — Chapter 2 begins in the dark hole.
+			Chapter2Flow.begin(get_tree())
+			return
 	super._unhandled_input(event)
 
 
