@@ -69,5 +69,47 @@ green dress, white apron.
 | `tile_road.png` | 64×64 | Dark asphalt with light speckle |
 | `tile_sidewalk.png` | 64×64 | Light grey pavement with expansion joints |
 
-Total: 34 PNG files. All verified to open in PIL, none blank or fully
+Total: 34 PNG files (Chapter 1). All verified to open in PIL, none blank or fully
 transparent.
+
+## Chapter 2 — the created character (64×96, 16×24 grid @ 4×)
+
+The hero base carries **no hair and no eyes** — those come from tintable
+overlays drawn white and coloured at runtime, so any chosen hairstyle,
+hair colour, eye shape, and eye colour works without baked variants. Head
+geometry matches the Chapter 1 boy exactly, so overlays align on every
+walk frame.
+
+| File | Size | What it is |
+|---|---|---|
+| `hero_boy_down_0/1/2.png` | 64×96 | Created boy, facing down — frames 0/1/2 (blue shirt, jeans) |
+| `hero_boy_up_0/1/2.png` | 64×96 | Created boy, facing up — frames 0/1/2 |
+| `hero_boy_side_0/1/2.png` | 64×96 | Created boy, facing right — frames 0/1/2 |
+| `hero_girl_down_0/1/2.png` | 64×96 | Created girl, facing down — frames 0/1/2 (rust dress) |
+| `hero_girl_up_0/1/2.png` | 64×96 | Created girl, facing up — frames 0/1/2 |
+| `hero_girl_side_0/1/2.png` | 64×96 | Created girl, facing right — frames 0/1/2 |
+| `hair_short_down/up/side.png` | 64×96 | Short hair overlay, white (tinted at runtime) |
+| `hair_long_down/up/side.png` | 64×96 | Long hair overlay — locks past the shoulders / down the back |
+| `hair_ponytail_down/up/side.png` | 64×96 | Ponytail overlay — tail to the side / behind |
+| `hair_bun_down/up/side.png` | 64×96 | Bun overlay — topknot |
+| `eyes_round_down/side.png` | 64×96 | Round eye overlay, white (tinted at runtime) — down has two eyes, side one |
+| `eyes_wide_down/side.png` | 64×96 | Wide eye overlay — 2 px tall |
+| `eyes_narrow_down/side.png` | 64×96 | Narrow eye overlay — horizontal dashes |
+| `tile_dirt_dark.png` | 64×64 | Dark dirt floor for the hole, with pebbles — seamless |
+
+Chapter 2 total: 18 hero bases + 12 hair overlays + 6 eye overlays + 1 tile
+= 37 PNG files, all drawn by `tools/draw_assets.py`.
+
+## House banners (in `assets/banners/`, NOT drawn by the script)
+
+The six saved heraldic banner posters, reused as-is for house/sigil
+selection in character creation. Binary `.webp` files, carried in the repo.
+
+| File | What it is |
+|---|---|
+| `baylor.webp` | House Baylor — crimson field, bone-coloured rearing bear; "Bravery makes a Baylor" |
+| `sisaliss.webp` | House Sisaliss — deep green field, black viper coiled around a dagger; "Stay in the grass" |
+| `walton.webp` | House Walton — gold field, black longbow with drawn arrow in a coin ring; "Prosperity comes with a price" |
+| `ember.webp` | House Ember — near-black field, orange flame with glowing cracks; "For an ember burns brightest in the dark" |
+| `mithius.webp` | House Mithius — violet-black field, pale crescent moon holding a bleeding eye; "The darkness takes, the darkness gives" |
+| `chosen.webp` | House of the Chosen — royal blue field, gold sunburst halo around a four-point star; "Blessed be the light" |
