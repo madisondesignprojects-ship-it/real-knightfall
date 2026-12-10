@@ -36,7 +36,7 @@ export class SheetScene extends Phaser.Scene {
   }
 
   create() {
-    this.add.rectangle(0, 0, GAME_W, GAME_H, 0x07050a, 0.97).setOrigin(0).setInteractive();
+    this.add.rectangle(0, 0, GAME_W, GAME_H, 0x07050a, 1).setOrigin(0).setInteractive();
     // faint starfield behind everything
     const r = new Phaser.Math.RandomDataGenerator(['kf']);
     for (let i = 0; i < 140; i++) {
@@ -103,7 +103,7 @@ export class SheetScene extends Phaser.Scene {
       if (p.statPoints > 0) this.text(440, y, '+', 24, COLORS.goldText).setOrigin(0.5, 0);
     });
     const s = CORE_STATS[this.sel];
-    this.text(60, 450, s.desc, 17, '#b8a888');
+    const desc = this.text(60, 156 + CORE_STATS.length * 36 + 2, s.desc, 17, '#b8a888').setWordWrapWidth(420);
 
     // right column
     const x = 540;

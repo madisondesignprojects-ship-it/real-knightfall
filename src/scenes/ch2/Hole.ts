@@ -96,10 +96,13 @@ export class HoleScene extends RoomScene {
     const bg = ui.add.rectangle(0, 0, GAME_W, GAME_H, 0x000000, 1).setOrigin(0).setDepth(30);
     const glow = ui.add.image(GAME_W / 2, GAME_H / 2, 'glow').setScale(6, 1.6).setTint(0xffd890).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD).setDepth(31);
     const line = ui.add.text(GAME_W / 2, GAME_H / 2, 'How will they write your story?', { fontFamily: FONT_TITLE, fontSize: '38px', color: '#f3e4bc' }).setOrigin(0.5).setAlpha(0).setDepth(32);
-    line.setLetterSpacing(5);
+    line.setLetterSpacing(10);
     Sfx.chime();
     await this.tween({ targets: glow, alpha: 0.18, duration: 2000 });
-    ui.tweens.add({ targets: line, alpha: 1, letterSpacing: 1, duration: 3200, ease: 'Sine.out' });
+    // letter-spacing isn't animatable through a tween, so step it by hand while the line fades in
+    ui.tweens.add({ targets: line, alpha: 1, duration: 2600, ease: 'Sine.out' });
+    const track = { v: 10 };
+    ui.tweens.add({ targets: track, v: 2, duration: 3600, ease: 'Sine.out', onUpdate: () => line.setLetterSpacing(track.v) });
     await this.wait(5200);
     const more = ui.add.text(GAME_W / 2, GAME_H - 80, Controls.isTouch ? 'tap' : 'press any key', { fontFamily: FONT_TITLE, fontSize: '18px', color: '#8a7e68' }).setOrigin(0.5).setAlpha(0).setDepth(32);
     ui.tweens.add({ targets: more, alpha: 1, duration: 900, yoyo: true, repeat: -1 });

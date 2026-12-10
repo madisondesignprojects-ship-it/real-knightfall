@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { Sfx } from '../../core/audio';
 import { Save } from '../../core/save';
+import { Controls } from '../../core/controls';
 import { ZOOM } from '../../core/constants';
 import { houseById } from '../../core/houses';
 import { FRAME } from '../../art/characters';
@@ -89,8 +90,9 @@ export class BookFallScene extends Phaser.Scene {
     // 3. it opens by itself
     Sfx.page();
     book.setTexture('book_small_open');
-    const pageLight = light(this, 162, 132, 0.2, 0xfff0c0, 0.9, 0.2);
-    const column = this.add.image(162, 140, 'shaft').setOrigin(0.5, 1).setScale(0.35, 0).setAlpha(0.7).setDepth(9002).setBlendMode(Phaser.BlendModes.ADD).setFlipY(true);
+    const pageLight = light(this, 162, 132, 0.2, 0xfff0c0, 0.6, 0.2);
+    pageLight.setDepth(101);
+    const column = this.add.image(162, 140, 'shaft').setOrigin(0.5, 1).setScale(0.35, 0).setAlpha(0.45).setDepth(100).setBlendMode(Phaser.BlendModes.ADD).setFlipY(true);
     const flutter = this.add.particles(0, 0, 'mote', {
       x: { min: 152, max: 172 }, y: 132, lifespan: 1600, speedY: { min: -50, max: -20 }, speedX: { min: -10, max: 10 },
       scale: { start: 1.2, end: 0 }, tint: [0xffffff, 0xffe08a, house.glow], frequency: 50, blendMode: 'ADD',
@@ -102,11 +104,11 @@ export class BookFallScene extends Phaser.Scene {
     // 4. the hero rises out of the pages; the camera leans in
     this.cameras.main.pan(162, 118, 1600, 'Sine.easeInOut');
     this.cameras.main.zoomTo(5, 1600, 'Sine.easeInOut');
-    const heroSpr = this.add.sprite(162, 134, 'hero', FRAME.up).setOrigin(0.5, 1).setDepth(140).setScale(1, 0).setTintFill(0xffffff);
+    const heroSpr = this.add.sprite(162, 134, 'hero', FRAME.up).setOrigin(0.5, 1).setDepth(142).setScale(1, 0).setTintFill(0xffffff);
     const shadow = this.add.image(162, 133, 'shadow').setDepth(139).setAlpha(0);
     Sfx.chime();
     await this.tween({ targets: heroSpr, scaleY: 1, y: 126, duration: 1400, ease: 'Sine.out' });
-    ui.flash(0xffffff, 900);
+    ui.flash(0xfff4dc, 650);
     heroSpr.clearTint();
     flutter.stop();
     this.tweens.add({ targets: column, alpha: 0, duration: 1200 });
@@ -130,8 +132,16 @@ export class BookFallScene extends Phaser.Scene {
     const houseCap = ui.caption(`${house.name}  ·  “${house.motto}”`, 196, 22);
     nameCap.setAlpha(0); houseCap.setAlpha(0);
     ui.tweens.add({ targets: [nameCap, houseCap], alpha: 1, duration: 1200 });
-    await this.wait(3800);
-    ui.tweens.add({ targets: [nameCap, houseCap], alpha: 0, duration: 800, onComplete: () => { nameCap.destroy(); houseCap.destroy(); } });
+    // hold on the named hero until the player continues
+    await this.wait(2600);
+    const more = ui.caption(Controls.isTouch ? 'tap' : 'press any key', 420, 16);
+    more.setAlpha(0);
+    ui.tweens.add({ targets: more, alpha: 0.7, duration: 800 });
+    Controls.clear();
+    await new Promise<void>((r) => {
+      const ev = this.time.addEvent({ delay: 40, loop: true, callback: () => { if (Controls.any()) { ev.remove(); r(); } } });
+    });
+    ui.tweens.add({ targets: [nameCap, houseCap, more], alpha: 0, duration: 800, onComplete: () => { nameCap.destroy(); houseCap.destroy(); more.destroy(); } });
     ui.letterbox(false);
     Save.checkpoint('ch2_done');
     await ui.card('Chapter 2', 'How Will They Write Your Story? — complete', 2200);

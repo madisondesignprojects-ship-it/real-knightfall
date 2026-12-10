@@ -158,6 +158,7 @@ try {
   await sleep(5200); await shot('book_opens');
   await sleep(3600); await shot('hero_emerges');
   await sleep(3000); await shot('hero_named');
+  await press('Enter'); await sleep(1500);
   await waitScene('End', 40000);
   await sleep(2500); await shot('end_card');
   log('save', JSON.stringify(await kf('window.__kf.save()')));
