@@ -290,6 +290,12 @@ const people: Entry[] = [
 
 // ---------- ROUND 4: first homeland and Step 5 systems (build placeholders) ----------
 const r4: Entry[] = [
+  L('stats', 'sys_horses', {
+    name: 'Horses', sub: 'Step 6, started · placeholder', icon: 'ic_boot', status: 'tbd', unlock: 'flag:fieldWon', hint: 'Reached after the opening battle.',
+    body: ['A horse is tied by the last cottage in the village. Buy it, ride it (faster than walking), and change its coat (Bay, Black, Grey). When you are on foot it follows you.'],
+    tbd: ['Horse breeds, prices and customisation options.', 'Battle while riding horses.', 'Jousting and tourneys.'],
+    placeholderNote: 'The horse, its price and coats are build placeholders.',
+  }),
   L('lands', 'land_first', {
     name: 'The First Homeland', sub: 'Your house’s land · placeholder village', icon: 'land_walton', status: 'tbd', unlock: 'flag:fieldWon', hint: 'Reached after the opening battle.',
     body: ['A village, a road and the wilderness, themed by your own house’s biome (desert, long grass, paradise city, frozen north, gothic stone or tropical island).', 'Villagers: an elder, a merchant, a gate guard, a villager and a travelling trader of another house. A bandit camp lies east of the road.'],

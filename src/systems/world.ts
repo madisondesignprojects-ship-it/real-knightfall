@@ -50,6 +50,8 @@ export interface WorldState {
   companion: boolean;
   /** coin owed to the guard after being caught */
   fine: number;
+  /** horses (step 6, started in round 4): owned, coat index, riding now */
+  horse?: { owned: boolean; coat: number; riding: boolean };
 }
 
 function fresh(): WorldState {

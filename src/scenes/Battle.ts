@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { Controls } from '../core/controls';
 import { Sfx } from '../core/audio';
+import { Music, Recorded } from '../core/audiofiles';
 import { COLORS, FONT_TITLE, FONT_UI, GAME_H, GAME_W } from '../core/constants';
 import { Save } from '../core/save';
 import { houseById } from '../core/houses';
@@ -252,7 +253,7 @@ export class BattleScene extends Phaser.Scene {
     this.lastHits.push(h);
     const s = this.spr.get(h.target)!;
     if (h.miss) { this.pop(h.target, 'miss', '#c8c8d8'); this.log.setText(`${a.name} ${/^[A-Z]/.test(verb) ? `uses ${verb} on` : verb} ${h.target.name}, but misses.`); Sfx.whoosh(); return; }
-    Sfx.thud();
+    if (!Recorded.pick(['hit', 'hit2'], 0.6)) Sfx.thud();
     this.cameras.main.shake(120, h.crit ? 0.012 : 0.005);
     s.setTintFill(0xffffff);
     this.time.delayedCall(90, () => s.clearTint());
@@ -349,7 +350,7 @@ export class BattleScene extends Phaser.Scene {
   private lunge(a: Unit, t: Unit) {
     const s = this.spr.get(a)!, ts = this.spr.get(t)!;
     const dx = (ts.x - s.x) * 0.55;
-    Sfx.whoosh();
+    if (!Recorded.pick(['swing', 'swing2', 'swing3'], 0.5)) Sfx.whoosh();
     return new Promise<void>((r) => this.tweens.add({ targets: s, x: s.x + dx, duration: 160, yoyo: true, ease: 'Quad.easeIn', onYoyo: () => r() }));
   }
 

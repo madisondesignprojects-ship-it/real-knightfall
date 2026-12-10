@@ -1,0 +1,40 @@
+import { chromium } from 'playwright-core';
+const BASE = process.env.BASE_URL || 'http://localhost:4174/?fx=low';
+const OUT = '/workspace/knightfall/shots/live/';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
+const pg = await b.newPage({ viewport: { width: 1280, height: 720 } });
+const errors = [];
+pg.on('pageerror', (e) => errors.push(String(e)));
+pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const press = async (k, hold = 80) => { await pg.keyboard.down(k); await sleep(hold); await pg.keyboard.up(k); await sleep(150); };
+const kf = (e) => pg.evaluate(`window.__kf && (${e})`);
+await pg.goto(BASE);
+await pg.evaluate(() => localStorage.setItem('knightfall.save.v1', JSON.stringify({ v: 1, checkpoint: 'ch3_homeland', flags: { fieldWon: true }, savedAt: 1, hero: { body: 'boy', hair: 0, hairColor: 1, eyes: 0, eyeColor: 0, house: 'embera', name: 'Rowan' }, w: { coin: 60, inv: { tonic: 1, shortsword: 1 }, weapon: 'shortsword', armor: null, standing: { baylor: 0, chosen: 0, embera: 10, mithius: 0, sisaliss: 0, walton: 0 }, mem: { arrived: 1, metElder: 1 }, companion: true, fine: 0 } })));
+await pg.reload();
+await sleep(5000); await press('Enter'); await sleep(1500); await press('Enter');
+for (let i = 0; i < 30 && !((await kf('window.__kf.scene()')) || []).includes('Homeland'); i++) await sleep(500);
+await sleep(2500);
+const idle = async () => { for (let i = 0; i < 30; i++) { const t = await kf('window.__kf.talking()'); const p = await kf('window.__kf.player()'); if (!t && p && !p.busy) return; if (t) { const k = await kf(`window.__kf.game.scene.getScene('UI').pending?.kind`); await press(k === 'choose' ? 'Escape' : 'Enter'); } await sleep(250); } };
+await idle();
+await pg.screenshot({ path: OUT + 'r4_horse_village.png' });
+// walk right toward horse at 388: start 300
+await kf(`(() => { const s = window.__kf.game.scene.getScene('Homeland'); s.player.setPosition(382, 120); })()`);
+await sleep(300); await press('KeyE'); await sleep(800);
+await pg.screenshot({ path: OUT + 'r4_horse_buy.png' });
+await sleep(500);
+await press('Enter'); await sleep(800);
+await kf(`(() => { const s = window.__kf.game.scene.getScene('Homeland'); s.player.setPosition(392, 120); })()`);
+await sleep(300); await press('KeyE'); await sleep(800);
+await idle(); await kf(`(() => { const s = window.__kf.game.scene.getScene('Homeland'); s.player.setPosition(400, 122); })()`);
+await sleep(300); await press('KeyE'); await sleep(900); await press('Enter'); await sleep(800); // Ride
+await pg.keyboard.down('ArrowRight'); await sleep(900); await pg.keyboard.up('ArrowRight');
+await pg.screenshot({ path: OUT + 'r4_horse_riding.png' });
+console.log('world', JSON.stringify((await kf('window.__kf.save()')).w.horse), 'player', JSON.stringify(await kf('window.__kf.player()')));
+// pause music toggle
+await pg.keyboard.down('ArrowRight'); await sleep(1500); await pg.keyboard.up('ArrowRight');
+await sleep(300);
+await press('KeyP'); await sleep(900);
+await pg.screenshot({ path: OUT + 'r4_pause_music.png' });
+await b.close();
+console.log('errors', JSON.stringify(errors));

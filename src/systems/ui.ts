@@ -166,7 +166,10 @@ export class UIScene extends Phaser.Scene {
         this.refreshChoices();
       }
       const back = Controls.cancel();
-      if (back) p.idx = p.options.length - 1; // Esc picks the last option (Leave / Back)
+      if (back) { // Esc picks the Leave/Back option; never a risky one (theft choices stay un-chosen)
+        const safe = p.options.findIndex((o) => /^(leave|back)\b/i.test(o.trim()));
+        p.idx = safe >= 0 ? safe : p.options.length - 1;
+      }
       if (back || Controls.action()) {
         Sfx.confirm();
         this.choiceTexts.forEach((t) => t.destroy());

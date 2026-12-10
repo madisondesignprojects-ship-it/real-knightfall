@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { RoomScene } from '../../systems/room';
+import { RoomScene, type Interactable } from '../../systems/room';
 import { Sfx } from '../../core/audio';
+import { Music, Recorded } from '../../core/audiofiles';
 import { Controls } from '../../core/controls';
 import { Save } from '../../core/save';
 import { houseById, type HouseId } from '../../core/houses';
@@ -11,6 +12,7 @@ import { makeNpcs, travellerHouse } from '../../art/npcs';
 import { ambient, dust, grade, light, parallax, soften } from '../../fx/hd2d';
 import { openOverlay } from '../../core/codex';
 import { ZOOM } from '../../core/constants';
+import { HORSE_COATS } from '../../art/horse';
 import { progress } from '../../systems/progress';
 import {
   Coin, ITEMS, addItem, bump, catchChance, deed, describeChange, equip, has, itemById, recall, remember, sellPrice, standingLabel, world,
@@ -31,6 +33,8 @@ export class HomelandScene extends RoomScene {
   private trail: { x: number; y: number }[] = [];
   private coinTxt?: Phaser.GameObjects.Text;
   private villager?: Phaser.GameObjects.Sprite;
+  private horse?: Phaser.GameObjects.Sprite;
+  private horsePhase = 0;
 
   constructor() {
     super('Homeland');
@@ -87,6 +91,7 @@ export class HomelandScene extends RoomScene {
     dust(this, 0, 40, HW, 110, b.snow ? 0xffffff : 0xfff2d0, b.snow ? 3 : 1.2);
     grade(this, b.mood, { tilt: 0.35 });
     cam.fadeIn(800, 0, 0, 0);
+    Music.start();
 
     // ---- people ----
     const npc = (key: string, x: number, y: number, face: 'down' | 'side' = 'down', flip = false) => {
@@ -101,12 +106,18 @@ export class HomelandScene extends RoomScene {
     this.villager.play('npc_villager_side');
     npc('npc_traveller', 694, 122, 'side', true);
 
-    const start = this.at === 'road' ? { x: 1215, y: 126 } : this.at === 'wild' ? { x: 1110, y: 130 } : { x: 300, y: 134 };
+    const start = this.at === 'road' ? { x: 1215, y: 126 } : this.at === 'wild' ? { x: 1110, y: 130 } : { x: 340, y: 138 };
     this.setupPlayer(start.x, start.y, 'hero', this.at === 'village' ? 'down' : 'left');
     if (world().companion) {
       this.girl = this.add.sprite(start.x + 14, start.y - 2, 'npc_girl', FRAME.side).setOrigin(0.5, 1).setFlipX(true);
       this.add.existing(this.girl);
     }
+
+    // ---- the horse (step 6, started; placeholder) ----
+    const hs = this.horseState();
+    this.horse = this.add.sprite(hs.owned ? start.x - 16 : 388, hs.owned ? start.y : 112, 'horse', hs.coat * 2).setOrigin(0.5, 1).setScale(1.15).setDepth(hs.owned ? start.y : 112).setFlipX(false);
+    this.horseThing = { x: 388, y: 118, r: 20, hintY: 84, use: () => this.horseTalk() };
+    this.things.push(this.horseThing);
 
     // ---- interactions ----
     this.things.push({ x: 220, y: 116, r: 16, hintY: 80, use: () => this.merchant() });
@@ -293,7 +304,7 @@ export class HomelandScene extends RoomScene {
         const it = shown[k];
         const cost = Math.ceil(it.price * disc);
         if (!Coin.spend(cost)) { Sfx.deny(); await this.say(`You need ${cost} ${Coin.name}.`, 'Merchant'); continue; }
-        addItem(it.id); Sfx.confirm(); this.refreshHud();
+        addItem(it.id); if (!Recorded.pick(['coin', 'coin2'], 0.5)) Sfx.confirm(); this.refreshHud();
         await this.say(`Bought: ${it.name}. ${it.desc}`);
         if (it.kind !== 'consumable') await this.tryEquip(it.id);
       } else if (c === 1) {
@@ -302,7 +313,7 @@ export class HomelandScene extends RoomScene {
         const k = await this.ui.choose('What will you sell?', [...inv.map(([id, n]) => `${itemById(id).name} ×${n}  +${sellPrice(itemById(id))}`), 'Back'], 'Merchant');
         if (k < 0 || k >= inv.length) continue;
         const it = itemById(inv[k][0]);
-        addItem(it.id, -1); Coin.add(sellPrice(it)); Sfx.confirm(); this.refreshHud();
+        addItem(it.id, -1); Coin.add(sellPrice(it)); if (!Recorded.pick(['coin', 'coin2'], 0.5)) Sfx.confirm(); this.refreshHud();
       } else if (c === 2) {
         const gear = Object.keys(w.inv).filter((id) => ['weapon', 'armor'].includes(itemById(id).kind)).slice(0, 6);
         if (!gear.length) continue;
@@ -315,7 +326,7 @@ export class HomelandScene extends RoomScene {
   private async tryEquip(id: string) {
     const err = equip(id, (wid) => { const wp = WEAPONS.find((x) => x.id === wid); return wp ? weaponBlock(wp) : null; });
     if (err) { Sfx.deny(); await this.say(err); }
-    else { Sfx.select(); await this.say(`Equipped: ${itemById(id).name}.`); }
+    else { if (!Recorded.play('draw', 0.5)) Sfx.select(); await this.say(`Equipped: ${itemById(id).name}.`); }
   }
 
   private async traveller() {
@@ -350,8 +361,64 @@ export class HomelandScene extends RoomScene {
     await this.say(lines[(n - 1) % lines.length], 'The Girl');
   }
 
+  private horseState() {
+    const w = world();
+    if (!w.horse) w.horse = { owned: false, coat: 0, riding: false };
+    return w.horse;
+  }
+
+  private async horseTalk() {
+    const hs = this.horseState();
+    if (!hs.owned) {
+      const c = await this.ui.choose(`A sturdy horse is tied by the last cottage. (Horse: placeholder, step 6)`, [`Buy the horse (40 ${Coin.name})`, 'Leave it']);
+      if (c !== 0) return;
+      if (!Coin.spend(40)) { Sfx.deny(); await this.say(`You need 40 ${Coin.name}.`); return; }
+      hs.owned = true; Save.write(); this.refreshHud();
+      Sfx.confirm();
+      await this.say('The horse is yours. Walk up to it and press the action button to ride.');
+      return;
+    }
+    if (hs.riding) { hs.riding = false; Save.write(); Sfx.select(); this.speed = 62; this.player.setVisible(true); await this.say('You dismount.'); return; }
+    const c = await this.ui.choose('Your horse.', ['Ride', `Change coat (${HORSE_COATS[hs.coat].name})`, 'Leave']);
+    if (c === 0) { hs.riding = true; Save.write(); Sfx.select(); this.horse!.setPosition(this.player.x, this.player.y); }
+    if (c === 1) { hs.coat = (hs.coat + 1) % HORSE_COATS.length; Save.write(); this.horse!.setFrame(hs.coat * 2); await this.say(`Coat: ${HORSE_COATS[hs.coat].name}.`); }
+  }
+
+  private updateHorse(dtMs: number, moving: boolean) {
+    if (!this.horse) return;
+    const hs = this.horseState();
+    if (!hs.riding && this.player.originY !== 1) this.player.setOrigin(0.5, 1);
+    if (this.horseThing && hs.owned) { this.horseThing.x = hs.riding ? this.player.x : this.horse.x; this.horseThing.y = this.horse.y + 2; this.horseThing.hintY = this.horse.y - 30; }
+    if (!hs.owned) { this.horse.setFrame(hs.coat * 2); return; }
+    if (hs.riding) {
+      this.speed = 104;
+      const fx = this.facing === 'left' ? 1 : -1;
+      const hop = moving && Math.floor(this.horsePhase * 7) % 2 ? 0.6 : 0;
+      this.horse.setPosition(this.player.x, this.player.y + 1).setDepth(this.player.y - 0.4).setFlipX(this.facing === 'left');
+      // seat the rider visually on the saddle without moving the collision position
+      this.player.setOrigin(0.5 - fx / this.player.width, 1 + (7 + hop) / this.player.height).setDepth(this.player.y - 0.2);
+      if (moving) this.horsePhase += dtMs / 1000;
+      this.horse.setFrame(hs.coat * 2 + (moving ? Math.floor(this.horsePhase * 7) % 2 : 0));
+    } else {
+      this.speed = 62;
+      if (Phaser.Math.Distance.Between(this.horse.x, this.horse.y, this.player.x, this.player.y) > 26) {
+        const a = Math.atan2(this.player.y - this.horse.y, this.player.x - this.horse.x);
+        const d = 40 * (dtMs / 1000);
+        this.horse.x += Math.cos(a) * d; this.horse.y += Math.sin(a) * d;
+        this.horse.setFlipX(Math.cos(a) < 0);
+        this.horsePhase += dtMs / 1000;
+        this.horse.setFrame(hs.coat * 2 + (Math.floor(this.horsePhase * 6) % 2));
+      } else this.horse.setFrame(hs.coat * 2);
+      this.horse.setDepth(this.horse.y);
+    }
+  }
+
+  private horseThing?: Interactable;
+
   update(t: number, dt: number) {
+    const ox = this.player.x, oy = this.player.y;
     super.update(t, dt);
+    this.updateHorse(dt, Math.hypot(this.player.x - ox, this.player.y - oy) > 0.05);
     if (this.villager) { const v = this.things[4]; v.x = this.villager.x; v.y = this.villager.y + 4; v.hintY = this.villager.y - 30; }
     if (this.girl) {
       const g = this.things[this.things.length - 1];

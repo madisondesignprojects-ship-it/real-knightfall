@@ -9,6 +9,8 @@ import { grade } from '../fx/hd2d';
 import { UIScene } from '../systems/ui';
 import { openOverlay } from '../core/codex';
 
+import { Music } from '../core/audiofiles';
+
 export class TitleScene extends Phaser.Scene {
   private options: Phaser.GameObjects.Text[] = [];
   private labels: string[] = [];
@@ -20,6 +22,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create() {
+    Music.stop();
     this.ready = false;
     this.idx = 0;
     const ui = UIScene.get(this);

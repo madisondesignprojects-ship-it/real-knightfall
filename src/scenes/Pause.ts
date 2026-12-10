@@ -4,8 +4,9 @@ import { Sfx } from '../core/audio';
 import { COLORS, FONT_TITLE, FONT_UI, GAME_H, GAME_W } from '../core/constants';
 import { openOverlay } from '../core/codex';
 import { Save } from '../core/save';
+import { Music } from '../core/audiofiles';
 
-type Item = { label: string; act: () => void };
+type Item = { label: string | (() => string); act: () => void };
 
 /** Pause menu: Resume, Journal, World Codex, Title screen. Autosave is automatic, so nothing to save here. */
 export class PauseScene extends Phaser.Scene {
@@ -26,24 +27,25 @@ export class PauseScene extends Phaser.Scene {
   create() {
     this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000000, 0.66).setOrigin(0).setInteractive();
     const g = this.add.graphics();
-    g.fillStyle(COLORS.panel, 0.96).fillRoundedRect(GAME_W / 2 - 190, 100, 380, 360, 12);
-    g.lineStyle(3, COLORS.gold, 1).strokeRoundedRect(GAME_W / 2 - 190, 100, 380, 360, 12);
-    g.lineStyle(1, COLORS.gold, 0.35).strokeRoundedRect(GAME_W / 2 - 184, 106, 368, 348, 9);
-    this.add.text(GAME_W / 2, 146, 'Paused', { fontFamily: FONT_TITLE, fontSize: '34px', color: COLORS.goldText }).setOrigin(0.5);
+    g.fillStyle(COLORS.panel, 0.96).fillRoundedRect(GAME_W / 2 - 190, 80, 380, 420, 12);
+    g.lineStyle(3, COLORS.gold, 1).strokeRoundedRect(GAME_W / 2 - 190, 80, 380, 420, 12);
+    g.lineStyle(1, COLORS.gold, 0.35).strokeRoundedRect(GAME_W / 2 - 184, 86, 368, 408, 9);
+    this.add.text(GAME_W / 2, 124, 'Paused', { fontFamily: FONT_TITLE, fontSize: '34px', color: COLORS.goldText }).setOrigin(0.5);
     this.items = [
       { label: 'Resume', act: () => this.resume() },
       { label: 'Journal', act: () => this.open('Sheet') },
       ...(Save.data.hero && Save.flag('fieldWon') ? [{ label: 'Bag & Standing', act: () => this.open('Bag') }] : []),
       { label: 'World Codex', act: () => this.open('Codex') },
       { label: 'Title screen', act: () => this.toTitle() },
+      { label: () => `Music: ${Music.muted ? 'Off' : 'On'} (M)`, act: () => { Music.toggle(); this.refresh(); } },
     ];
     this.rows = this.items.map((it, i) =>
-      this.add.text(GAME_W / 2, 214 + i * 52, it.label, { fontFamily: FONT_UI, fontSize: '28px', color: COLORS.paper }).setOrigin(0.5)
+      this.add.text(GAME_W / 2, 176 + i * 48, '', { fontFamily: FONT_UI, fontSize: '28px', color: COLORS.paper }).setOrigin(0.5)
         .setInteractive({ useHandCursor: true })
         .on('pointerover', () => { this.idx = i; this.refresh(); })
         .on('pointerdown', () => { this.idx = i; this.refresh(); it.act(); }),
     );
-    this.add.text(GAME_W / 2, 440, 'Your progress saves automatically.', { fontFamily: FONT_UI, fontSize: '15px', color: '#7a7088' }).setOrigin(0.5);
+    this.add.text(GAME_W / 2, 476, 'Your progress saves automatically.', { fontFamily: FONT_UI, fontSize: '15px', color: '#7a7088' }).setOrigin(0.5);
     this.refresh();
     Controls.clear();
     Controls.navQueue.length = 0;
@@ -51,7 +53,7 @@ export class PauseScene extends Phaser.Scene {
   }
 
   private refresh() {
-    this.rows.forEach((r, i) => r.setColor(i === this.idx ? COLORS.goldText : COLORS.paper).setText((i === this.idx ? '▶ ' : '') + this.items[i].label));
+    this.rows.forEach((r, i) => r.setColor(i === this.idx ? COLORS.goldText : COLORS.paper).setText((i === this.idx ? '▶ ' : '') + (typeof this.items[i].label === 'function' ? (this.items[i].label as () => string)() : this.items[i].label as string)));
   }
 
   private resume() {
@@ -74,6 +76,7 @@ export class PauseScene extends Phaser.Scene {
   }
 
   update() {
+    if (Controls.key('KeyM')) { Music.toggle(); this.refresh(); }
     if (Controls.cancel() || Controls.key('KeyP')) { this.resume(); return; }
     const n = Controls.nav();
     if (n === 'up' || n === 'down') {
