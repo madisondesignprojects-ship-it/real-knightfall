@@ -7,15 +7,18 @@ extends ChapterScene
 
 var _plate_sprite: Sprite2D
 var _plate_interactable: Interactable
+var _exit_interactable: Interactable
 
 
 func _ready() -> void:
 	super._ready()
 	scene_id = "kitchen"
-	room_bounds = Rect2(0, 0, 1400, 900)
+	# Room is 800 tall (was 900) so the bottom-wall door is visible from
+	# the spawn instead of sitting off-screen at the bottom edge.
+	room_bounds = Rect2(0, 0, 1400, 800)
 
 	build_floor(room_bounds.size, "res://assets/sprites/tile_wood_floor.png")
-	build_room_walls(room_bounds, 1250.0)
+	build_room_walls(room_bounds, 1230.0)
 
 	# Fridge, stove and sink along the walls.
 	add_prop("res://assets/sprites/fridge.png", Vector2(120, 200), Rect2(72, 120, 96, 160))
@@ -30,11 +33,12 @@ func _ready() -> void:
 	# Mom standing by the stove.
 	add_prop("res://assets/sprites/mom_down.png", Vector2(1020, 300), Rect2(990, 288, 60, 50))
 	# Exit door, bottom wall.
-	add_prop("res://assets/sprites/door.png", Vector2(1250, 800))
+	add_prop("res://assets/sprites/door.png", Vector2(1230, 720))
 
 	add_interactable(Vector2(1020, 360), "Talk to Mom", on_mom_interact, 100.0)
 	_plate_interactable = add_interactable(Vector2(700, 580), "Eat breakfast", on_plate_interact, 100.0)
-	add_interactable(Vector2(1250, 820), "Leave the house", on_exit_interact, 90.0)
+	_exit_interactable = add_interactable(Vector2(1230, 740), "Leave the house", on_exit_interact, 90.0)
+	_refresh_exit_prompt()
 
 	spawn_player(Vector2(700, 160))
 
@@ -52,6 +56,14 @@ func _ready() -> void:
 	if GameState.ate_breakfast:
 		_plate_sprite.visible = false
 		_plate_interactable.enabled = false
+
+
+func _refresh_exit_prompt() -> void:
+	# After school the same door leads back up to the bedroom, not out of
+	# the house — the prompt must say where it actually goes.
+	if _exit_interactable == null:
+		return
+	_exit_interactable.prompt_text = "Go upstairs" if GameState.school_done else "Leave the house"
 
 
 func on_mom_interact() -> void:
@@ -119,3 +131,4 @@ func _on_mom_return_done() -> void:
 	GameState.home_again = true
 	GameState.autosave()
 	set_objective("Go up to your room.")
+	_refresh_exit_prompt()

@@ -6,7 +6,10 @@ extends ChapterScene
 ## at the same stop and he walks home).
 
 var _bus: Sprite2D
+var _bus_body: StaticBody2D
+var _bus_shape: CollisionShape2D
 var _bus_interactable: Interactable
+var _sign_interactable: Interactable
 var _bus_state := "hidden" # hidden | waiting | arriving | stopped | leaving | gone
 var _wait_time := 0.0
 var _returning := false
@@ -44,13 +47,28 @@ func _ready() -> void:
 	_bus.z_index = 6
 	_bus.visible = false
 	add_child(_bus)
-	_bus_interactable = add_interactable(Vector2(2280, 570), "Get on the bus", on_bus_interact, 130.0)
+	# The bus is solid: a body that tracks it, so the player cannot walk
+	# on top of it or straight through it. Disabled while the bus is hidden.
+	_bus_body = StaticBody2D.new()
+	_bus_shape = CollisionShape2D.new()
+	var bus_rect := RectangleShape2D.new()
+	bus_rect.size = Vector2(380, 120)
+	_bus_shape.shape = bus_rect
+	_bus_shape.disabled = true
+	_bus_body.add_child(_bus_shape)
+	_bus_body.position = _bus.position
+	add_child(_bus_body)
+	# Boarding happens at the bus door (front-right of the sprite), not
+	# the middle of the bus body.
+	_bus_interactable = add_interactable(Vector2(2420, 565), "Get on the bus", on_bus_interact, 130.0)
 	_bus_interactable.enabled = false
 
-	add_interactable(Vector2(2400, 440), "Wait for the bus", on_bus_stop_interact, 100.0)
+	_sign_interactable = add_interactable(Vector2(2400, 440), "Wait for the bus", on_bus_stop_interact, 100.0)
 	add_interactable(Vector2(320, 420), "Go inside", on_house_door_interact, 110.0)
 
 	if _returning:
+		# Beat 6: the bus drops him at the same stop, then drives off.
+		_sign_interactable.enabled = false
 		# Beat 6: the bus drops him at the same stop, then drives off.
 		_bus.visible = true
 		_bus.position = Vector2(2280, 570)
@@ -64,6 +82,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	# Keep the solid bus body on the bus sprite; off while it is hidden.
+	if is_instance_valid(_bus_body):
+		_bus_body.position = _bus.position
+		_bus_shape.disabled = not _bus.visible
 	match _bus_state:
 		"waiting":
 			_wait_time -= delta
@@ -104,6 +126,9 @@ func on_bus_stop_interact() -> void:
 	_bus_state = "waiting"
 	_wait_time = 3.0
 	_busy = true
+	# Once the wait has started the sign has done its job — it must not
+	# re-trigger (or out-shout the boarding prompt) once the bus is there.
+	_sign_interactable.enabled = false
 	if player != null:
 		player.frozen = true
 	set_status("Waiting for the bus... 3")

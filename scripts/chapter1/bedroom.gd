@@ -20,10 +20,13 @@ var _alarm_base_pos := Vector2.ZERO
 func _ready() -> void:
 	super._ready()
 	scene_id = "bedroom"
-	room_bounds = Rect2(0, 0, 1400, 900)
+	# Room is 800 tall (was 900) so the bottom-wall door sits inside the
+	# 720-tall camera view from the spawn points instead of a sliver (or
+	# nothing) at the screen edge.
+	room_bounds = Rect2(0, 0, 1400, 800)
 
 	build_floor(room_bounds.size, "res://assets/sprites/tile_wood_floor.png")
-	build_room_walls(room_bounds, 1250.0)
+	build_room_walls(room_bounds, 1230.0)
 	# Carpet in the middle of the room.
 	build_tile_rect(Rect2(480, 380, 448, 320), "res://assets/sprites/tile_carpet.png")
 
@@ -34,7 +37,9 @@ func _ready() -> void:
 	_alarm_base_pos = _alarm_sprite.position
 	_alarm_label = Label.new()
 	_alarm_label.text = "BEEP BEEP!"
-	_alarm_label.position = Vector2(300, 100)
+	# Below the clock, not above it: the objective banner covers the top
+	# of the screen and hid this label when it sat at y=100.
+	_alarm_label.position = Vector2(300, 210)
 	_alarm_label.add_theme_font_size_override("font_size", 22)
 	_alarm_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
 	add_child(_alarm_label)
@@ -43,17 +48,17 @@ func _ready() -> void:
 	# Bookshelf with the Knightfall book, right wall.
 	add_prop("res://assets/sprites/bookshelf.png", Vector2(1250, 180), Rect2(1186, 110, 128, 150))
 	# Door, bottom wall.
-	add_prop("res://assets/sprites/door.png", Vector2(1250, 800))
+	add_prop("res://assets/sprites/door.png", Vector2(1230, 720))
 
 	add_interactable(Vector2(345, 200), "Stop the alarm", on_alarm_interact, 100.0)
 	add_interactable(Vector2(1250, 300), "Open the book", on_bookshelf_interact, 100.0)
-	add_interactable(Vector2(1250, 820), "Leave the room", on_door_interact, 90.0)
+	add_interactable(Vector2(1230, 740), "Leave the room", on_door_interact, 90.0)
 
 	var returning := GameState.home_again and GameState.school_done
 	if returning:
 		alarm_ringing = false
 		_alarm_label.visible = false
-		spawn_player(Vector2(1250, 760))
+		spawn_player(Vector2(1230, 700))
 		if GameState.book_opened:
 			set_objective("Chapter 1 — Complete")
 		else:
@@ -71,7 +76,7 @@ func _process(delta: float) -> void:
 	if alarm_ringing and is_instance_valid(_alarm_sprite):
 		_alarm_sprite.rotation = sin(_time * 25.0) * 0.12
 		_alarm_sprite.position = _alarm_base_pos + Vector2(sin(_time * 30.0) * 2.0, 0)
-		_alarm_label.position = Vector2(300, 100 + sin(_time * 6.0) * 4.0)
+		_alarm_label.position = Vector2(300, 210 + sin(_time * 6.0) * 4.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
