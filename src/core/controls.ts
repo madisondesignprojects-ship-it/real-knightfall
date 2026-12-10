@@ -48,9 +48,18 @@ export const Controls = {
   },
   clear() {
     actionQueued = anyQueued = cancelQueued = false;
+    this.keyQueue.length = 0;
   },
   /** Discrete menu navigation: returns -1/0/1 per press. */
   navQueue: [] as string[],
+  keyQueue: [] as string[],
+  /** True once if this key code was pressed since the last check. */
+  key(code: string): boolean {
+    const i = this.keyQueue.indexOf(code);
+    if (i < 0) return false;
+    this.keyQueue.splice(i, 1);
+    return true;
+  },
   nav(): string | undefined {
     return this.navQueue.shift();
   },
@@ -71,12 +80,14 @@ window.addEventListener('keydown', (e) => {
   unlockAudio();
   if (typing()) return;
   Controls.lastDevice = 'keys';
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
   if (!e.repeat) {
     anyQueued = true;
     if (ACTION.has(e.code)) actionQueued = true;
     if (e.code === 'Escape' || e.code === 'KeyX' || e.code === 'Backspace') cancelQueued = true;
     if (NAV[e.code]) Controls.navQueue.push(NAV[e.code]);
+    Controls.keyQueue.push(e.code);
+    if (Controls.keyQueue.length > 6) Controls.keyQueue.shift();
     if (Controls.navQueue.length > 4) Controls.navQueue.shift();
   }
   held.add(e.code);

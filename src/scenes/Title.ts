@@ -70,6 +70,7 @@ export class TitleScene extends Phaser.Scene {
     Sfx.confirm();
     if (!hasSave || this.idx === 1) Save.newGame();
     const cp = Save.data.checkpoint;
+    Controls.clear();
     this.cameras.main.fadeOut(900, 0, 0, 0);
     this.time.delayedCall(950, () => resume(this, cp));
   }

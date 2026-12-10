@@ -1,0 +1,41 @@
+// Checks build steps 3-4: weapon refusal with reason, leveling, lighting a star.
+import { chromium } from 'playwright-core';
+const BASE = process.env.BASE_URL || 'http://localhost:4173/?fx=low';
+const OUT = new URL('../shots/', import.meta.url).pathname;
+const hero = { body: 'girl', hair: 2, hairColor: 4, eyes: 2, eyeColor: 1, house: 'sisaliss', name: 'Rowan' };
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const press = async (k) => { await page.keyboard.press(k); await sleep(350); };
+await page.goto(BASE);
+await page.evaluate((hero) => localStorage.setItem('knightfall.save.v1', JSON.stringify({ v: 1, checkpoint: 'ch2_done', flags: {}, hero, savedAt: 1 })), hero);
+await page.reload();
+for (let i = 0; i < 30; i++) {
+  const sc = await page.evaluate(() => window.__kf && window.__kf.scene());
+  if (sc && sc.includes('End')) break;
+  if (sc && sc.includes('Title') && (await page.evaluate(() => window.__kf.game.scene.getScene('Title').ready))) await press('Enter');
+  await sleep(500);
+}
+await sleep(3000);
+await page.screenshot({ path: `${OUT}30_end_preview.png` });
+await press('KeyC'); await sleep(800);
+await page.screenshot({ path: `${OUT}31_character_sheet.png` });
+await press('ArrowRight'); await press('ArrowDown'); await press('ArrowDown'); await press('ArrowDown'); await press('Enter');
+await sleep(500);
+await page.screenshot({ path: `${OUT}32_weapon_refused.png` });
+const refusal = await page.evaluate(() => window.__kf.game.scene.getScene('Sheet').msg);
+await press('Escape'); await sleep(600);
+await press('KeyT'); await sleep(500); await press('KeyT'); await sleep(1200);
+await page.screenshot({ path: `${OUT}33_level_up.png` });
+await press('KeyC'); await sleep(600);
+await press('ArrowRight'); await press('ArrowRight'); await press('Enter');
+await sleep(700);
+await page.screenshot({ path: `${OUT}34_star_lit.png` });
+const prog = await page.evaluate(() => window.__kf.save().prog);
+console.log('refusal:', refusal);
+console.log('progress:', JSON.stringify(prog));
+console.log('errors:', errors.length ? errors : 'none');
+console.log(prog && prog.level === 2 && prog.stars.includes('root') && /can't wield/.test(refusal) ? 'STEPS 3-4 PASSED' : 'STEPS 3-4 FAILED');
+await browser.close();

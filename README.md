@@ -15,6 +15,11 @@ marked TBD there stays TBD here.
 ## Build order status
 1. Chapter 1 — Humble Beginnings: playable, alarm to book.
 2. Chapter 2 — How Will They Write Your Story?: hole, prompt, character creation, six house sigils, name, falling-book mini-movie.
+3. Core stats, side stats, leveling, level-gated weapons (journal: press **C** after Chapter 2). A locked weapon refuses and says why.
+4. First constellation perk tree: spend a level's perk point to light a star and unlock it.
+
+Steps 3–4 numbers (starting stats, XP curve, weapon requirements, star layout and effects) are placeholders: the script lists them as TBD.
+Until real activities exist, the end screen has a clearly labelled "Train (test: +60 XP)" button.
 
 ## Layout
 ```

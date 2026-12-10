@@ -13,6 +13,7 @@ import { HoleScene } from './scenes/ch2/Hole';
 import { CreationScene } from './scenes/ch2/Creation';
 import { BookFallScene } from './scenes/ch2/BookFall';
 import { EndScene } from './scenes/End';
+import { SheetScene } from './scenes/Sheet';
 import { Save } from './core/save';
 import { watchPerformance } from './fx/hd2d';
 
@@ -27,7 +28,7 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 3 },
   // World scenes first; the UI overlay is last so it draws on top.
-  scene: [BootScene, TitleScene, BedroomScene, KitchenScene, StreetScene, ClockScene, BookOpenScene, HoleScene, CreationScene, BookFallScene, EndScene, UIScene],
+  scene: [BootScene, TitleScene, BedroomScene, KitchenScene, StreetScene, ClockScene, BookOpenScene, HoleScene, CreationScene, BookFallScene, EndScene, SheetScene, UIScene],
 });
 
 watchPerformance(game);

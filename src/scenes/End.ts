@@ -8,9 +8,16 @@ import { heroTexture } from '../art/hero';
 import { FRAME } from '../art/characters';
 import { grade } from '../fx/hd2d';
 import { UIScene } from '../systems/ui';
+import { gainXp, progress } from '../systems/progress';
 
-/** Where the current build ends: the created hero, saved, waiting for the field battle (Step 5). */
+/**
+ * Where the story currently stops (next: the field battle, build Step 5).
+ * Also hosts the Step 3-4 preview: character sheet, weapon gates, first constellation.
+ */
 export class EndScene extends Phaser.Scene {
+  private lvl!: Phaser.GameObjects.Text;
+  private heroSpr?: Phaser.GameObjects.Sprite;
+
   constructor() {
     super('End');
   }
@@ -25,21 +32,71 @@ export class EndScene extends Phaser.Scene {
     if (hero) {
       const house = houseById(hero.house);
       if (!this.textures.exists('hero')) heroTexture(this, hero, 'hero');
-      this.add.image(GAME_W / 2, 210, `banner_${house.id}`).setDisplaySize(140, 280).setAlpha(0.5);
-      this.add.image(GAME_W / 2, 360, 'glow').setScale(3, 0.8).setTint(house.glow).setAlpha(0.35).setBlendMode(Phaser.BlendModes.ADD);
-      this.add.sprite(GAME_W / 2, 370, 'hero', FRAME.down).setOrigin(0.5, 1).setScale(6).play('hero_down').anims.pause();
-      this.add.text(GAME_W / 2, 400, `${hero.name} of ${house.name.replace('House of the ', 'the ').replace('House ', '')}`, { fontFamily: FONT_TITLE, fontSize: '32px', color: '#f0dca8' }).setOrigin(0.5);
+      this.add.image(GAME_W / 2, 190, `banner_${house.id}`).setDisplaySize(130, 260).setAlpha(0.5);
+      this.add.image(GAME_W / 2, 340, 'glow').setScale(3, 0.8).setTint(house.glow).setAlpha(0.35).setBlendMode(Phaser.BlendModes.ADD);
+      this.heroSpr = this.add.sprite(GAME_W / 2, 350, 'hero', FRAME.down).setOrigin(0.5, 1).setScale(6);
+      this.add.text(GAME_W / 2, 378, `${hero.name} of ${house.name.replace('House of the ', 'the ').replace('House ', '')}`, { fontFamily: FONT_TITLE, fontSize: '30px', color: '#f0dca8' }).setOrigin(0.5);
     }
-    this.add.text(GAME_W / 2, 446, 'To be continued…', { fontFamily: FONT_TITLE, fontSize: '22px', color: '#b8a888' }).setOrigin(0.5);
-    const back = this.add.text(GAME_W / 2, GAME_H - 40, Controls.isTouch ? 'Tap to return to the title' : 'Press Enter to return to the title', { fontFamily: FONT_UI, fontSize: '18px', color: COLORS.dim }).setOrigin(0.5).setAlpha(0);
-    this.tweens.add({ targets: back, alpha: 1, delay: 2500, duration: 800 });
+    this.add.text(GAME_W / 2, 418, 'To be continued…', { fontFamily: FONT_TITLE, fontSize: '20px', color: '#b8a888' }).setOrigin(0.5);
+    this.lvl = this.add.text(30, 24, '', { fontFamily: FONT_UI, fontSize: '20px', color: COLORS.paper });
+    this.refresh();
+
+    const btns: [string, string, () => void][] = [
+      ['C', 'Character & stars', () => this.openSheet()],
+      ['T', 'Train (test: +60 XP)', () => this.train()],
+      ['Enter', 'Title screen', () => { Sfx.confirm(); this.scene.start('Title'); }],
+    ];
+    btns.forEach(([k, label, fn], i) => {
+      const t = this.add.text(GAME_W / 2 + (i - 1) * 290, GAME_H - 56, `${Controls.isTouch ? '' : `[${k}] `}${label}`, {
+        fontFamily: FONT_UI, fontSize: '20px', color: COLORS.paper, backgroundColor: '#1d1828', padding: { x: 14, y: 8 },
+      }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setAlpha(0);
+      t.on('pointerdown', fn);
+      this.tweens.add({ targets: t, alpha: 1, delay: 1500 + i * 150, duration: 600 });
+    });
+    this.add.text(GAME_W / 2, GAME_H - 18, 'Build preview of steps 3–4. XP will come from real activities once they exist.', { fontFamily: FONT_UI, fontSize: '14px', color: '#6a6070' }).setOrigin(0.5);
     grade(this, 'book', { tilt: 0, bloom: 0.4, vignette: 0.5 });
     this.cameras.main.fadeIn(1200, 0, 0, 0);
-    this.time.delayedCall(2500, () => {
-      Controls.clear();
-      this.time.addEvent({ delay: 50, loop: true, callback: () => {
-        if (Controls.action() || (Controls.isTouch && Controls.any())) { Sfx.confirm(); this.scene.start('Title'); }
-      } });
-    });
+    this.events.on('resume', () => { Controls.clear(); this.refresh(); });
+    this.armed = false;
+    Controls.clear();
+    this.time.delayedCall(1500, () => { Controls.clear(); this.armed = true; });
+  }
+
+  private armed = false;
+
+  private refresh() {
+    const p = progress();
+    this.lvl.setText(`Level ${p.level}   XP ${p.xp}/${100 * p.level}${p.statPoints || p.perkPoints ? `   ✦ ${p.statPoints} stat · ${p.perkPoints} perk point(s) to spend` : ''}`);
+  }
+
+  private openSheet() {
+    Sfx.select();
+    this.scene.pause();
+    this.scene.launch('Sheet', { from: 'End' });
+    this.scene.bringToTop('Sheet');
+  }
+
+  private train() {
+    const gained = gainXp(60);
+    Sfx.select();
+    const f = this.add.text(GAME_W / 2 + 70, 250, '+60 XP', { fontFamily: FONT_UI, fontSize: '22px', color: COLORS.goldText, stroke: '#000', strokeThickness: 4 }).setOrigin(0.5);
+    this.tweens.add({ targets: f, y: 200, alpha: 0, duration: 1100, onComplete: () => f.destroy() });
+    if (gained) {
+      Sfx.chime();
+      const t = this.add.text(GAME_W / 2, 120, `Level ${progress().level}!  +1 stat point  +1 perk point`, { fontFamily: FONT_TITLE, fontSize: '28px', color: '#ffe8a8', stroke: '#000', strokeThickness: 5 }).setOrigin(0.5);
+      this.tweens.add({ targets: t, alpha: 0, delay: 1800, duration: 800, onComplete: () => t.destroy() });
+      if (this.heroSpr) {
+        const b = this.add.particles(this.heroSpr.x, this.heroSpr.y - 80, 'spark', { speed: { min: 60, max: 220 }, lifespan: 900, scale: { start: 3, end: 0 }, tint: [0xffe08a, 0xffffff], blendMode: 'ADD', emitting: false });
+        b.explode(50);
+      }
+    }
+    this.refresh();
+  }
+
+  update() {
+    if (!this.armed) return;
+    if (Controls.key('KeyC') || Controls.key('Tab')) this.openSheet();
+    else if (Controls.key('KeyT')) this.train();
+    else if (Controls.key('Enter') || Controls.key('NumpadEnter')) { Sfx.confirm(); this.scene.start('Title'); }
   }
 }
