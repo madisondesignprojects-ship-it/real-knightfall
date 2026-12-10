@@ -446,9 +446,9 @@ def book_knightfall():
     # small sunburst behind sword
     for dx, dy in [(-6,-4),(-6,4),(6,-4),(6,4),(-8,0),(8,0)]:
         cv.set(22+dx, 24+dy, GOLD_D)
-    # title in gold pixel font (clear of the bottom border)
-    text(cv, 5, 44, "KNIGHT", GOLD)
-    text(cv, 9, 50, "FALL", GOLD)
+    # title in gold pixel font (clear of the gold border on both sides)
+    text(cv, 8, 44, "KNIGHT", GOLD)
+    text(cv, 12, 50, "FALL", GOLD)
     return cv
 
 def bookshelf():
@@ -651,8 +651,10 @@ def clock_face():
     cv.disc(16, 16, 14, (60, 55, 48, 255))      # rim
     cv.disc(16, 16, 13, WHITE)
     cv.disc(16, 16, 12, CREAM)
-    # tick marks
+    # tick marks (no tick at 12 o'clock — the numeral sits there instead)
     for k in range(12):
+        if k == 0:
+            continue
         import math
         a = math.radians(k * 30)
         x1 = round(16 + 11 * math.sin(a)); y1 = round(16 - 11 * math.cos(a))
@@ -660,8 +662,8 @@ def clock_face():
         cv.set(x1, y1, BLACK); cv.set(x2, y2, BLACK)
         if k % 3 == 0:
             cv.set(round(16 + 10 * math.sin(a)), round(16 - 10 * math.cos(a)), BLACK)
-    # numeral 12 only, clear of the tick ring; the game draws the hands
-    text(cv, 13, 8, "12", BLACK)
+    # numeral 12 only, up near the rim clear of the tick ring; the game draws the hands
+    text(cv, 13, 5, "12", BLACK)
     cv.set(16, 16, GOLD_D)                      # centre pin
     return cv
 
@@ -931,12 +933,15 @@ def eyes_overlay(shape, direc):
     """Eyes only, drawn white so Godot can tint them any colour."""
     cv = C(16, 24)
     if direc == 'down':
+        # Eyes sit on the inner columns of the 4-wide face (x 6..9), with
+        # skin on both sides, so they read as eyes on the face — not blocks
+        # at the sides crowded by the hair.
         if shape == 'round':
-            cv.set(6, 6, HAIR_W); cv.set(9, 6, HAIR_W)
+            cv.set(7, 6, HAIR_W); cv.set(8, 6, HAIR_W)
         elif shape == 'wide':
-            cv.rect(6, 5, 1, 2, HAIR_W); cv.rect(9, 5, 1, 2, HAIR_W)
-        else:  # narrow: horizontal dashes
-            cv.rect(5, 6, 2, 1, HAIR_W); cv.rect(9, 6, 2, 1, HAIR_W)
+            cv.rect(7, 5, 1, 2, HAIR_W); cv.rect(8, 5, 1, 2, HAIR_W)
+        else:  # narrow: one horizontal dash across the face
+            cv.rect(6, 6, 4, 1, HAIR_W)
     else:  # side profile, one eye
         if shape == 'round':
             cv.set(9, 6, HAIR_W)
