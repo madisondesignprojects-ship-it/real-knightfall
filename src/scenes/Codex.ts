@@ -110,7 +110,8 @@ export class CodexScene extends Phaser.Scene {
       bg.on('pointerdown', () => { this.sel = i; Sfx.select(); this.render(); });
       this.layer.add(bg);
       const img = this.add.image(40, y + 15, e.icon).setOrigin(0.5);
-      img.setScale(e.icon.startsWith('sigil_') ? 0.5 : e.icon.startsWith('land_') ? 0.25 : 1);
+      if (e.icon.startsWith('sigil_')) img.setDisplaySize(24, 29);
+      else img.setScale(e.icon.startsWith('land_') ? 0.25 : 1);
       if (e.icon.startsWith('land_')) img.setDisplaySize(30, 17);
       if (!open) img.setTintFill(0x2a2438);
       this.layer.add(img);

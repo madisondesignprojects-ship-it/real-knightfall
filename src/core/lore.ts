@@ -62,7 +62,7 @@ const HOUSE_TEXT: Record<HouseId, { body: string[]; tbd?: string[] }> = {
   walton: {
     body: ['Temperament: passive, rich, liberal.', 'Weapons: bows and ranged weapons; masters of distance.', 'Homeland: a paradise city.'],
   },
-  ember: {
+  embera: {
     body: ['Temperament: fiery, brazen, unruly.', 'Homeland: the cold, "the top of the world".'],
     tbd: ['Favoured weapons: the scripts do not name any yet.'],
   },
@@ -76,7 +76,7 @@ const HOUSE_TEXT: Record<HouseId, { body: string[]; tbd?: string[] }> = {
 const HOUSE_COMMON_TBD = ['House standing is tracked separately for all six houses (numbers TBD).'];
 const houseEntries = HOUSES.map((h) =>
   L('houses', `house_${h.id}`, {
-    name: h.name, sub: `"${h.motto}"`, icon: `sigil_${h.id}`, house: h.id, status: h.id === 'ember' ? 'partial' : 'defined', unlock: 'hero',
+    name: h.name, sub: `"${h.motto}"`, icon: `sigil_${h.id}`, house: h.id, status: h.id === 'embera' ? 'partial' : 'defined', unlock: 'hero',
     body: HOUSE_TEXT[h.id].body, tbd: [...(HOUSE_TEXT[h.id].tbd ?? []), ...HOUSE_COMMON_TBD.slice(0, 0)],
     hint: 'Choose your house at character creation.',
   }));
@@ -108,7 +108,7 @@ const landEntries: Entry[] = [
   land('baylor', 'Baylor Lands', 'Temperate / moderate desert', ['Home of House Baylor.', 'Biome: temperate, moderate desert.'], LAND_TBD),
   land('sisaliss', 'Sisaliss Grasslands', 'Asia-like long-grass lands', ['Home of House Sisaliss.', 'Biome: Asia-like long-grass lands.'], LAND_TBD),
   land('walton', 'Walton Paradise', 'A paradise city', ['Home of House Walton.', 'Biome: a paradise city.'], LAND_TBD),
-  land('ember', 'The Top of the World', 'The cold north', ['Home of House Ember.', 'Biome: the frozen "top of the world". Winter cold is felt most here.'], LAND_TBD),
+  land('embera', 'The Top of the World', 'The cold north', ['Home of House Embera.', 'Biome: the frozen "top of the world". Winter cold is felt most here.'], LAND_TBD),
   land('mithius', 'Mithius Stonelands', 'Gothic stone and underground', ['Home of House Mithius.', 'Biome: gothic, low-wealth stone buildings; some residents live underground.'], LAND_TBD),
   land('chosen', 'The Land of the Gods', 'A small tropical island country', ['Home of the House of the Chosen.', 'Biome: a small island country known only as the "Land of the Gods". Tropical, almost.'], LAND_TBD),
   L('lands', 'land_ashed', {
@@ -196,9 +196,9 @@ const weaponEntries: Entry[] = [
   weapon('bow', 'Bows & Ranged', 'House Walton', 'ic_bow', ['House Walton are masters of distance.'], ['bow']),
   weapon('holy', 'Talismans & Holy Spells', 'House of the Chosen', 'ic_talisman', ['Talismans, healing and blessings, holy spells.'], []),
   weapon('curse', 'Heavy Magic & Curses', 'House Mithius', 'ic_curse', ['Curses above all, in a culture skilled at every dark art.'], []),
-  L('weapons', 'w_ember', {
-    name: 'Ember Weapons', sub: 'Not defined', icon: 'ic_unknown', status: 'tbd', unlock: 'hero', hint: 'Choose a house first.',
-    body: ['The scripts do not say what House Ember favours.'], tbd: ['Favoured weapons of House Ember.'],
+  L('weapons', 'w_embera', {
+    name: 'Embera Weapons', sub: 'Not defined', icon: 'ic_unknown', status: 'tbd', unlock: 'hero', hint: 'Choose a house first.',
+    body: ['The scripts do not say what House Embera favours.'], tbd: ['Favoured weapons of House Embera.'],
   }),
   L('weapons', 'w_poison', {
     name: 'Poisoned Arms', sub: 'Named in the systems list', icon: 'ic_alchemy', status: 'partial', unlock: 'story', hint: 'A later system.',

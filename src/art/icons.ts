@@ -269,7 +269,7 @@ const LANDS: Record<string, (p: Painter) => void> = {
     }
     thick(p, 4, 38, 6, 24, 0.8, '#6a4a2a'); for (const a of [-2.4, -1.6, -0.7, 0.4]) thick(p, 6, 24, 6 + Math.cos(a) * 6, 24 + Math.sin(a) * 4 + 2, 0.7, '#2a8a3a');
   },
-  ember: (p) => { // the frozen top of the world
+  embera: (p) => { // the frozen top of the world
     sky(p, '#101a3a', '#3a5a8a'); const r = rng(9);
     for (let i = 0; i < 40; i++) p.px(r() * LAND_W, r() * 26, '#ffffff');
     for (let x = 0; x < LAND_W; x++) { const a = 14 + Math.sin(x / 8 + 1) * 6; p.rect(x, a, 1, 7, x % 3 ? '#3ad898' : '#78f0b8'); p.px(x, a - 1, '#2a9a78'); }

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { paint, rng, shade, type Painter } from './pixel';
 import { HOUSES, type HouseId } from '../core/houses';
+import { Buf, S, baylorBearHD, blit, emberaFlameHD } from './sigils_hd';
 
 /** Heater-shield canvas for every sigil texture: `sigil_<house>`. */
 export const SIGIL_W = 48;
@@ -220,17 +221,26 @@ function bowWheel(p: Painter) {
 }
 
 const CHARGE: Record<HouseId, (p: Painter) => void> = {
-  baylor: bear, chosen: chosenStar, ember: emberFlame, mithius: crescent, sisaliss: serpentSword, walton: bowWheel,
+  baylor: bear, chosen: chosenStar, embera: emberFlame, mithius: crescent, sisaliss: serpentSword, walton: bowWheel,
 };
 
 /** Paint all six house sigils into textures `sigil_<id>` (48x58, scale up with nearest filtering). */
 export function makeSigils(scene: Phaser.Scene) {
   HOUSES.forEach((h, i) => {
-    paint(scene, `sigil_${h.id}`, SIGIL_W, SIGIL_H, (p) => {
-      const trim = h.id === 'ember' ? '#8a6a4a' : h.id === 'walton' ? '#7a5a38' : h.id === 'baylor' ? '#d8cca8' : h.id === 'chosen' ? '#e8c860' : h.id === 'mithius' ? '#b8b8c8' : '#a8b4a0';
-      const field = h.id === 'ember' ? '#1c1618' : h.id === 'walton' ? '#d8c49a' : h.main;
+    const hd = h.id === 'baylor' || h.id === 'embera';
+    const k = hd ? S : 1; // the round-3 Baylor / Embera redraws use double-resolution textures
+    paint(scene, `sigil_${h.id}`, SIGIL_W * k, SIGIL_H * k, (p) => {
+      p.ctx.save();
+      p.ctx.scale(k, k);
+      const trim = h.id === 'embera' ? '#8a6a4a' : h.id === 'walton' ? '#7a5a38' : h.id === 'baylor' ? '#d8cca8' : h.id === 'chosen' ? '#e8c860' : h.id === 'mithius' ? '#b8b8c8' : '#a8b4a0';
+      const field = h.id === 'embera' ? '#1c1618' : h.id === 'walton' ? '#d8c49a' : h.main;
       frame(p, field, trim, 100 + i);
-      CHARGE[h.id](p);
+      p.ctx.restore();
+      if (hd) {
+        const b = new Buf(SIGIL_W, SIGIL_H);
+        if (h.id === 'baylor') baylorBearHD(b); else emberaFlameHD(b);
+        blit(p, b);
+      } else CHARGE[h.id](p);
     });
   });
 }

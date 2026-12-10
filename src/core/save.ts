@@ -1,4 +1,4 @@
-import type { HouseId } from './houses';
+import { migrateHouseId, type HouseId } from './houses';
 
 export interface Hero {
   body: 'boy' | 'girl';
@@ -45,6 +45,10 @@ export const Save = {
       const parsed = JSON.parse(raw) as SaveData;
       if (parsed.v !== 1) return null;
       data = { ...fresh(), ...parsed };
+      if (data.hero) {
+        const id = migrateHouseId(data.hero.house);
+        if (id && id !== data.hero.house) data.hero = { ...data.hero, house: id };
+      }
       return data;
     } catch {
       return null;
