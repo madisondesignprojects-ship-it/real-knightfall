@@ -14,6 +14,7 @@ var _prompt_overlay: CanvasLayer
 var _story_prompt_label: Label
 var _prompt_visible := false
 var _prompt_hold_done := false
+var _get_up_interactable: Interactable
 
 
 func _ready() -> void:
@@ -51,7 +52,7 @@ func _ready() -> void:
 	player.rotation = PI / 2.0
 	set_objective("Wake up.")
 
-	add_interactable(Vector2(640, 400), "Get up", on_get_up_interact, 110.0)
+	_get_up_interactable = add_interactable(Vector2(640, 400), "Get up", on_get_up_interact, 110.0)
 
 	_build_prompt_overlay()
 
@@ -76,6 +77,10 @@ func on_get_up_interact() -> void:
 	if not lying_down:
 		return
 	lying_down = false
+	# Used up: disable it so the "E — Get up" prompt cannot linger under
+	# the full-screen story prompt that follows.
+	if _get_up_interactable != null:
+		_get_up_interactable.enabled = false
 	GameState.woke_in_hole = true
 	GameState.autosave()
 	set_objective("Look up at the light.")

@@ -109,6 +109,9 @@ func _run_tests() -> void:
 	check(hole._story_prompt_label.text == "How will they write your story?",
 		"beat 2: prompt reads exactly right (got %s)" % hole._story_prompt_label.text)
 	check(GameState.prompt_shown, "beat 2: prompt sets prompt_shown")
+	# Fix 9: the used-up "Get up" prompt must not linger under the story prompt.
+	await wait_physics(5)
+	check(not hole._prompt_panel.visible, "fix 9: no 'Get up' prompt under the story prompt")
 	hole._prompt_hold_done = true
 	await wait_seconds(1.0)
 	check(Chapter2Flow.last_requested == "creation", "beat 2: prompt continues to creation (got %s)" % Chapter2Flow.last_requested)
@@ -118,6 +121,31 @@ func _run_tests() -> void:
 	# --- Beat 3: creation, every option ------------------------------
 	var creation := (await load_scene("res://scenes/chapter2/creation.tscn")) as CreationScene
 	check(creation._hero != null, "beat 3: preview hero exists")
+	# Fix 6 (art): eyes sit on the inner columns of the face and the
+	# fringe leaves the forehead open above them.
+	var eyes_wide_img := (load("res://assets/sprites/eyes_wide_down.png") as Texture2D).get_image()
+	var wide_min_x := 64
+	var wide_max_x := -1
+	for y in range(96):
+		for x in range(64):
+			if eyes_wide_img.get_pixel(x, y).a > 0.0:
+				wide_min_x = mini(wide_min_x, x)
+				wide_max_x = maxi(wide_max_x, x)
+	check(wide_min_x >= 28 and wide_max_x <= 35,
+		"fix 6: wide eyes on the inner face columns (x %d..%d)" % [wide_min_x, wide_max_x])
+	var eyes_round_img := (load("res://assets/sprites/eyes_round_down.png") as Texture2D).get_image()
+	var round_min_x := 64
+	var round_max_x := -1
+	for y in range(96):
+		for x in range(64):
+			if eyes_round_img.get_pixel(x, y).a > 0.0:
+				round_min_x = mini(round_min_x, x)
+				round_max_x = maxi(round_max_x, x)
+	check(round_min_x >= 28 and round_max_x <= 35,
+		"fix 6: round eyes on the inner face columns (x %d..%d)" % [round_min_x, round_max_x])
+	var hair_img := (load("res://assets/sprites/hair_long_down.png") as Texture2D).get_image()
+	check(hair_img.get_pixel(30, 18).a > 0.0, "fix 6: fringe drawn above the eyes")
+	check(hair_img.get_pixel(26, 18).a > 0.0, "fix 6: side fringe still drawn")
 	check(GameState.char_sex == "boy", "beat 3: default body is boy")
 	check(GameState.char_house == "", "beat 3: no house chosen yet")
 	check(GameState.char_name == "", "beat 3: no name yet")
@@ -216,6 +244,20 @@ func _run_tests() -> void:
 		"beat 4: emerged hero is the created boy (got %s)" % bookfall._hero._base.texture.resource_path)
 	check("hair_bun_down" in bookfall._hero._hair.texture.resource_path,
 		"beat 4: emerged hero has the chosen bun hairstyle")
+	# Fix 5: the scene HOLDS on the emerged hero before the end card.
+	check(bookfall._holding, "fix 5: emergence holds on the hero")
+	check(not bookfall._end_labels.visible, "fix 5: end card waits during the hold")
+	check(bookfall._hero.visible and bookfall._hero.scale.x > 2.5,
+		"fix 5: hero visible at full size during the hold")
+	check(bookfall._hold_layer.visible, "fix 5: hold name line shows")
+	check("Mara" in bookfall._hold_name_label.text and "Ember" in bookfall._hold_name_label.text,
+		"fix 5: hold names the created hero (got %s)" % bookfall._hold_name_label.text)
+	# Dismiss the hold early; then the end card appears.
+	bookfall._hold_done = true
+	var hold_guard := 0
+	while not bookfall._end_labels.visible and hold_guard < 30:
+		await wait_seconds(0.1)
+		hold_guard += 1
 	check(bookfall._end_labels.visible, "beat 4: chapter 2 end card shows")
 	check(GameState.is_chapter2_complete(), "beat 4: chapter 2 complete")
 	await free_scene(bookfall)

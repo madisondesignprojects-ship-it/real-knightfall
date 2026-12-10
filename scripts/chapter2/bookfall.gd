@@ -17,6 +17,15 @@ var _end_overlay: CanvasLayer
 var _end_labels: VBoxContainer
 var _end_screen_shown := false
 var _sequence_done := false
+# The emergence hold: after the hero rises out of the book the scene
+# HOLDS on them (name + house line, E/click to continue) for a few
+# seconds before the end card dims the scene. Without the hold the end
+# card appeared the same frame the emergence finished and the payoff
+# moment was never actually seen.
+var _holding := false
+var _hold_done := false
+var _hold_layer: CanvasLayer
+var _hold_name_label: Label
 
 
 func _ready() -> void:
@@ -44,20 +53,70 @@ func _ready() -> void:
 	# Warm glow that wakes as the book opens.
 	_glow = _add_disc(Vector2(640, 560), 170, 46, Color(1.0, 0.85, 0.45, 0.0))
 
-	# The created character, hidden until the emergence.
+	# The created character, hidden until the emergence. z_index 10 puts
+	# them in front of the bookshelf and the book (both z 5): without it
+	# the hero rises behind the shelf and is never actually seen.
 	_hero = HeroSprite.new()
 	_hero.position = Vector2(640, 480)
 	_hero.scale = Vector2(0.1, 0.1)
 	_hero.modulate.a = 0.0
 	_hero.visible = false
+	_hero.z_index = 10
 	add_child(_hero)
 
 	_build_end_overlay()
+	_build_hold_layer()
 	set_objective("Watch the book.")
 	_play_sequence()
 
 
+func _build_hold_layer() -> void:
+	_hold_layer = CanvasLayer.new()
+	_hold_layer.layer = 14
+	_hold_layer.visible = false
+	add_child(_hold_layer)
+	var vbox := VBoxContainer.new()
+	vbox.anchor_left = 0.5
+	vbox.anchor_right = 0.5
+	vbox.anchor_top = 0.0
+	vbox.anchor_bottom = 0.0
+	vbox.offset_left = -400
+	vbox.offset_right = 400
+	# Below the objective banner, above the bookshelf: the name line must
+	# not cross the open book (which fills the lower half of the screen).
+	vbox.offset_top = 110
+	vbox.offset_bottom = 200
+	vbox.add_theme_constant_override("separation", 6)
+	_hold_layer.add_child(vbox)
+	_hold_name_label = Label.new()
+	_hold_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hold_name_label.add_theme_font_size_override("font_size", 32)
+	_hold_name_label.add_theme_color_override("font_color", Color(0.95, 0.88, 0.68))
+	_hold_name_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	_hold_name_label.add_theme_constant_override("shadow_offset_x", 2)
+	_hold_name_label.add_theme_constant_override("shadow_offset_y", 2)
+	vbox.add_child(_hold_name_label)
+	var hint := Label.new()
+	hint.text = "E / click to continue"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 18)
+	hint.add_theme_color_override("font_color", Color(0.75, 0.7, 0.6))
+	vbox.add_child(hint)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if _holding:
+		var cont := false
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
+			cont = true
+		elif event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+				cont = true
+		if cont:
+			_hold_done = true
+			get_viewport().set_input_as_handled()
+		return
 	if _end_screen_shown:
 		var dismiss := false
 		if event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
@@ -121,6 +180,23 @@ func _play_sequence() -> void:
 	GameState.chapter2_complete = true
 	GameState.autosave()
 	_sequence_done = true
+	# 4b. HOLD on the emerged hero so the player actually sees their
+	# created character standing in front of the open book: up to 3.5
+	# seconds, or sooner on E/click. The end card only appears after.
+	_holding = true
+	_hold_done = false
+	var shown_name := GameState.char_name.strip_edges()
+	if GameState.char_house != "" and CharacterData.HOUSES.has(GameState.char_house):
+		_hold_name_label.text = "%s — of %s" % [shown_name, String(CharacterData.HOUSES[GameState.char_house]["name"])]
+	else:
+		_hold_name_label.text = shown_name
+	_hold_layer.visible = true
+	var waited := 0.0
+	while waited < 3.5 and not _hold_done:
+		await get_tree().create_timer(0.1).timeout
+		waited += 0.1
+	_holding = false
+	_hold_layer.visible = false
 	# 5. Chapter 2 end card.
 	_end_overlay.visible = true
 	_end_labels.visible = true
