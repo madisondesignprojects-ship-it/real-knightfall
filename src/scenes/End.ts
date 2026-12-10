@@ -9,6 +9,8 @@ import { FRAME } from '../art/characters';
 import { grade } from '../fx/hd2d';
 import { UIScene } from '../systems/ui';
 import { gainXp, progress } from '../systems/progress';
+import { openOverlay } from '../core/codex';
+import { SIGIL_H, SIGIL_W } from '../art/sigils';
 
 /**
  * Where the story currently stops (next: the field battle, build Step 5).
@@ -33,6 +35,12 @@ export class EndScene extends Phaser.Scene {
       const house = houseById(hero.house);
       if (!this.textures.exists('hero')) heroTexture(this, hero, 'hero');
       this.add.image(GAME_W / 2, 190, `banner_${house.id}`).setDisplaySize(130, 260).setAlpha(0.5);
+      // the illustrated sigil, held up on either side of the hero
+      for (const sx of [GAME_W / 2 - 250, GAME_W / 2 + 250]) {
+        this.add.image(sx, 230, 'glow').setScale(2.4).setTint(house.glow).setAlpha(0.3).setBlendMode(Phaser.BlendModes.ADD);
+        const sg = this.add.image(sx, 230, `sigil_${house.id}`).setDisplaySize(SIGIL_W * 3, SIGIL_H * 3).setAlpha(0);
+        this.tweens.add({ targets: sg, alpha: 1, duration: 1400, delay: 600 });
+      }
       this.add.image(GAME_W / 2, 340, 'glow').setScale(3, 0.8).setTint(house.glow).setAlpha(0.35).setBlendMode(Phaser.BlendModes.ADD);
       this.heroSpr = this.add.sprite(GAME_W / 2, 350, 'hero', FRAME.down).setOrigin(0.5, 1).setScale(6);
       this.add.text(GAME_W / 2, 378, `${hero.name} of ${house.name.replace('House of the ', 'the ').replace('House ', '')}`, { fontFamily: FONT_TITLE, fontSize: '30px', color: '#f0dca8' }).setOrigin(0.5);
@@ -42,13 +50,14 @@ export class EndScene extends Phaser.Scene {
     this.refresh();
 
     const btns: [string, string, () => void][] = [
-      ['C', 'Character & stars', () => this.openSheet()],
-      ['T', 'Train (test: +60 XP)', () => this.train()],
+      ['C', 'Journal', () => this.openSheet()],
+      ['B', 'World Codex', () => this.openCodex()],
+      ['T', 'Train (+60 XP)', () => this.train()],
       ['Enter', 'Title screen', () => { Sfx.confirm(); this.scene.start('Title'); }],
     ];
     btns.forEach(([k, label, fn], i) => {
-      const t = this.add.text(GAME_W / 2 + (i - 1) * 290, GAME_H - 56, `${Controls.isTouch ? '' : `[${k}] `}${label}`, {
-        fontFamily: FONT_UI, fontSize: '20px', color: COLORS.paper, backgroundColor: '#1d1828', padding: { x: 14, y: 8 },
+      const t = this.add.text(GAME_W / 2 + (i - 1.5) * 224, GAME_H - 56, `${Controls.isTouch ? '' : `[${k}] `}${label}`, {
+        fontFamily: FONT_UI, fontSize: '18px', color: COLORS.paper, backgroundColor: '#1d1828', padding: { x: 10, y: 8 },
       }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setAlpha(0);
       t.on('pointerdown', fn);
       this.tweens.add({ targets: t, alpha: 1, delay: 1500 + i * 150, duration: 600 });
@@ -76,6 +85,11 @@ export class EndScene extends Phaser.Scene {
     this.scene.bringToTop('Sheet');
   }
 
+  private openCodex() {
+    Sfx.select();
+    openOverlay(this, 'Codex');
+  }
+
   private train() {
     const gained = gainXp(60);
     Sfx.select();
@@ -96,6 +110,7 @@ export class EndScene extends Phaser.Scene {
   update() {
     if (!this.armed) return;
     if (Controls.key('KeyC') || Controls.key('Tab')) this.openSheet();
+    else if (Controls.key('KeyB')) this.openCodex();
     else if (Controls.key('KeyT')) this.train();
     else if (Controls.key('Enter') || Controls.key('NumpadEnter')) { Sfx.confirm(); this.scene.start('Title'); }
   }

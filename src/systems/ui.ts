@@ -104,6 +104,11 @@ export class UIScene extends Phaser.Scene {
     this.input.on('pointerup', release);
     this.input.on('pointerupoutside', release);
 
+    // pause button (touch + mouse); shown only while a walkable scene is free to pause
+    this.menuBtn = this.add.text(GAME_W - 22, 20, '☰', { fontFamily: FONT_UI, fontSize: '34px', color: COLORS.paper, stroke: '#120d18', strokeThickness: 5 })
+      .setOrigin(1, 0).setDepth(6).setAlpha(0.7).setVisible(false).setInteractive({ useHandCursor: true });
+    this.menuBtn.on('pointerdown', () => { const r = this.pausable(); if (r) r.openPause(); });
+
     if (Controls.isTouch) {
       const base = this.add.circle(130, 420, 56, 0xffffff, 0.12).setStrokeStyle(3, 0xffffff, 0.4).setAlpha(0.25).setDepth(3);
       const knob = this.add.circle(130, 420, 24, 0xffffff, 0.5).setAlpha(0.35).setDepth(3);
@@ -114,12 +119,24 @@ export class UIScene extends Phaser.Scene {
     }
   }
 
+  private menuBtn!: Phaser.GameObjects.Text;
+
+  /** The walkable scene that can be paused right now, if any. */
+  private pausable(): (Phaser.Scene & { openPause(): void; busy: boolean }) | null {
+    for (const sc of this.scene.manager.getScenes(true)) {
+      const r = sc as unknown as { openPause?: () => void; busy?: boolean };
+      if (typeof r.openPause === 'function' && !r.busy && !this.talking) return sc as never;
+    }
+    return null;
+  }
+
   setTouchVisible(v: boolean) {
     if (!this.stick) return;
     [this.stick.base, this.stick.knob, this.stick.btn].forEach((o) => o.setVisible(v));
   }
 
   update(_t: number, dt: number) {
+    this.menuBtn?.setVisible(!!this.pausable());
     const p = this.pending;
     if (!p) return;
     if (p.kind === 'say') {

@@ -3,7 +3,7 @@ import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:4173/';
-const OUT = new URL('../shots/', import.meta.url).pathname;
+const OUT = process.env.OUT_DIR ? process.env.OUT_DIR.replace(/\/?$/, '/') : new URL('../shots/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
@@ -78,6 +78,19 @@ try {
   await shot('alarm_wakeup');
   await press('ArrowRight', 200);
   await sleep(800);
+  // ---- pause menu -> journal -> codex -> resume ----
+  await waitIdle();
+  await press('Escape');
+  await waitScene('Pause', 5000);
+  await sleep(400); await shot('pause_menu');
+  await press('ArrowDown'); await press('Enter');
+  await waitScene('Sheet', 5000); await sleep(500); await shot('journal_from_pause');
+  await press('Escape'); await waitScene('Pause', 5000);
+  await press('ArrowDown'); await press('Enter');
+  await waitScene('Codex', 5000); await sleep(500);
+  await press('Escape'); await waitScene('Pause', 5000);
+  await press('Escape'); await waitScene('Bedroom', 5000);
+  log('pause menu OK');
   await walkTo(53, 77);
   await press('KeyE'); await talkThrough();
   await shot('bedroom_morning');
@@ -161,6 +174,22 @@ try {
   for (let i = 0; i < 30 && !(await scene()).includes('End'); i++) { await press('Enter'); await sleep(1000); }
   await waitScene('End', 40000);
   await sleep(2500); await shot('end_card');
+  // ---- codex from the end screen: show-all review mode ----
+  await press('KeyB'); await waitScene('Codex', 5000); await sleep(600);
+  await shot('codex_houses_locked_mode');
+  await press('KeyV'); await sleep(500);
+  await shot('codex_houses');
+  await press('ArrowDown'); await sleep(300); await press('ArrowDown'); await sleep(300); await shot('codex_house_entry');
+  await press('ArrowRight'); await sleep(300); await shot('codex_lands');
+  await press('ArrowRight'); await sleep(300); await shot('codex_bestiary');
+  await press('ArrowRight'); await sleep(300); await shot('codex_weapons');
+  await press('ArrowRight'); await sleep(300); await press('ArrowDown', 3); await sleep(300); await shot('codex_stats');
+  await press('ArrowRight'); await sleep(300); await press('ArrowDown'); await sleep(300); await shot('codex_constellations');
+  await press('ArrowRight'); await sleep(300); await shot('codex_seasons');
+  await press('ArrowRight'); await sleep(300); await shot('codex_people');
+  await press('KeyV');
+  await press('Escape'); await waitScene('End', 5000);
+  log('codex OK');
   log('save', JSON.stringify(await kf('window.__kf.save()')));
   log('PLAYTEST PASSED');
 } catch (e) {

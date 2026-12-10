@@ -4,6 +4,8 @@ import { boyLook, makeCharacter, momLook, shadowLook } from '../art/characters';
 import { HOUSES } from '../core/houses';
 import { Save } from '../core/save';
 import { heroTexture } from '../art/hero';
+import { makeSigils } from '../art/sigils';
+import { makeIcons } from '../art/icons';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -16,6 +18,8 @@ export class BootScene extends Phaser.Scene {
 
   async create() {
     makeTextures(this);
+    makeSigils(this);
+    makeIcons(this);
     makeCharacter(this, 'boy', boyLook());
     makeCharacter(this, 'mom', momLook());
     makeCharacter(this, 'shadow', shadowLook());

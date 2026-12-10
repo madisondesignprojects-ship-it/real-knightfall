@@ -7,6 +7,7 @@ import { Save } from '../core/save';
 import { resume } from '../core/flow';
 import { grade } from '../fx/hd2d';
 import { UIScene } from '../systems/ui';
+import { openOverlay } from '../core/codex';
 
 export class TitleScene extends Phaser.Scene {
   private options: Phaser.GameObjects.Text[] = [];
@@ -46,26 +47,33 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.add({ targets: tag, alpha: 1, duration: 1800, delay: 700 });
 
     const hasSave = Save.load() !== null && Save.data.checkpoint !== 'ch1_bedroom_morning';
-    this.labels = hasSave ? ['Continue', 'New story'] : [Controls.isTouch ? 'Tap to begin' : 'Press any key'];
+    this.hasSave = hasSave;
+    this.labels = hasSave ? ['Continue', 'New story', 'World Codex'] : ['Begin', 'World Codex'];
     this.options = this.labels.map((l, i) =>
-      this.add.text(GAME_W / 2, 380 + i * 46, l, { fontFamily: FONT_UI, fontSize: '28px', color: COLORS.paper }).setOrigin(0.5).setAlpha(0).setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => { this.idx = i; this.choose(hasSave); }),
+      this.add.text(GAME_W / 2, 366 + i * 44, l, { fontFamily: FONT_UI, fontSize: '28px', color: COLORS.paper }).setOrigin(0.5).setAlpha(0).setInteractive({ useHandCursor: true })
+        .on('pointerdown', () => { this.idx = i; this.refresh(); this.choose(hasSave); }),
     );
     this.tweens.add({ targets: this.options, alpha: 1, duration: 900, delay: 1400, onComplete: () => { this.ready = true; Controls.clear(); } });
-    if (!hasSave) this.tweens.add({ targets: this.options[0], alpha: 0.4, duration: 900, yoyo: true, repeat: -1, delay: 2300 });
     this.add.text(GAME_W - 16, GAME_H - 14, 'Autosaves as you play', { fontFamily: FONT_UI, fontSize: '16px', color: '#6a6070' }).setOrigin(1, 1);
     this.refresh();
     grade(this, 'book', { tilt: 0, bloom: 0.5, vignette: 0.5 });
     this.events.once('shutdown', () => { ui.touchEnabled = true; ui.setTouchVisible(true); });
   }
 
+  private hasSave = false;
+
   private refresh() {
-    if (this.options.length < 2) return;
     this.options.forEach((o, i) => o.setColor(i === this.idx ? COLORS.goldText : COLORS.paper).setText((i === this.idx ? '▶ ' : '') + this.labels[i]));
   }
 
   private choose(hasSave: boolean) {
     if (!this.ready) return;
+    if (this.idx === this.labels.length - 1) {
+      Sfx.select();
+      this.events.once('resume', () => { Controls.clear(); Controls.navQueue.length = 0; });
+      openOverlay(this, 'Codex');
+      return;
+    }
     this.ready = false;
     Sfx.confirm();
     if (!hasSave || this.idx === 1) Save.newGame();
@@ -77,14 +85,15 @@ export class TitleScene extends Phaser.Scene {
 
   update() {
     if (!this.ready) return;
-    const hasSave = this.options.length > 1;
+    const hasSave = this.hasSave;
     const n = Controls.nav();
-    if (hasSave && (n === 'up' || n === 'down')) {
-      this.idx = 1 - this.idx;
+    if (n === 'up' || n === 'down') {
+      this.idx = (this.idx + (n === 'up' ? -1 : 1) + this.labels.length) % this.labels.length;
       Sfx.select();
       this.refresh();
       return;
     }
-    if (hasSave ? Controls.action() : Controls.any()) this.choose(hasSave);
+    if (Controls.key('KeyB')) { this.idx = this.labels.length - 1; this.refresh(); this.choose(hasSave); return; }
+    if (Controls.action()) this.choose(hasSave);
   }
 }

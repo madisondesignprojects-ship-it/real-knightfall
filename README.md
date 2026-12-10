@@ -41,3 +41,11 @@ npm run build
 ```
 
 The previous Godot attempt is preserved on the `muse-original` branch.
+
+## Round 2: sigils, world codex, pause menu
+
+- **Sigils** (`src/art/sigils.ts`): all six house sigils are drawn in code as polished 48x58 pixel-art heater shields (Baylor's rearing bear, the Chosen's eight-pointed star, Ember's flame over a cracked orb, Mithius's weeping-eye crescent, Sisaliss's serpent and sword, Walton's bow-and-arrow wheel), modelled on the saved banner art. Jacob's banner images in `public/banners/` are still used as-is (the script says not to redraw them). Where they show: a six-sigil rail plus a large sigil in character creation, the Chapter 2 emergence screen, the end screen, the journal's Character page, and the codex.
+- **World Codex** (`src/scenes/Codex.ts`, content in `src/core/lore.ts`, unlock logic in `src/core/codex.ts`): Houses, Lands, Bestiary, Weapons, Stats, Constellations, Seasons, People. Reachable from the title screen, the pause menu, the journal (World Codex tab) and the end screen (B). Content comes **only** from the two design scripts; anything they leave open is shown as an explicit "TBD" block, and creatures with no definition are "Undiscovered Creature" placeholders. `CODEX_TBD` in `lore.ts` lists every open item.
+- **Unlocks** are derived from the save (story started, character created, own house). **Show all** (key V / the toggle, or `?codex=all`) makes every entry readable for review; it is persisted in localStorage.
+- **Pause menu** (`src/scenes/Pause.ts`): Esc / P / the ☰ button while walking. Resume, Journal, World Codex, Title screen. Disabled during cutscenes and dialogue.
+- Debug aids: `node scripts/sigils.mjs [prefix] [out.png]` dumps generated textures (sigils, `ic_` icons, `land_` vignettes) to a contact sheet.

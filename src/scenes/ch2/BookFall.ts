@@ -8,6 +8,7 @@ import { FRAME } from '../../art/characters';
 import { heroTexture } from '../../art/hero';
 import { ambient, dust, grade, light } from '../../fx/hd2d';
 import { UIScene } from '../../systems/ui';
+import { SIGIL_H, SIGIL_W } from '../../art/sigils';
 
 /** Chapter 2, beat 4 (animation): a bookshelf appears, a book falls and opens, the hero emerges. */
 export class BookFallScene extends Phaser.Scene {
@@ -132,6 +133,14 @@ export class BookFallScene extends Phaser.Scene {
     const houseCap = ui.caption(`${house.name}  ·  “${house.motto}”`, 196, 22);
     nameCap.setAlpha(0); houseCap.setAlpha(0);
     ui.tweens.add({ targets: [nameCap, houseCap], alpha: 1, duration: 1200 });
+    // house heraldry: Jacob's banner art on one side, the illustrated sigil on the other
+    const bGlow = ui.add.image(112, 270, 'glow').setScale(2.2, 3.4).setTint(house.glow).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD).setDepth(7);
+    const sGlow = ui.add.image(848, 280, 'glow').setScale(2.6, 3).setTint(house.glow).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD).setDepth(7);
+    const bnr = ui.add.image(112, 270, `banner_${house.id}`).setDisplaySize(104, 208).setAlpha(0).setDepth(8);
+    const sig = ui.add.image(848, 280, `sigil_${house.id}`).setDisplaySize(SIGIL_W * 3.4, SIGIL_H * 3.4).setAlpha(0).setDepth(8);
+    ui.tweens.add({ targets: [bnr, sig], alpha: 1, duration: 1600, delay: 300 });
+    ui.tweens.add({ targets: [bGlow, sGlow], alpha: 0.32, duration: 1600, delay: 300 });
+    const heraldry = [bnr, sig, bGlow, sGlow];
     // hold on the named hero until the player continues
     await this.wait(2600);
     const more = ui.caption(Controls.isTouch ? 'tap' : 'press any key', 420, 16);
@@ -141,7 +150,7 @@ export class BookFallScene extends Phaser.Scene {
     await new Promise<void>((r) => {
       const ev = this.time.addEvent({ delay: 40, loop: true, callback: () => { if (Controls.any()) { ev.remove(); r(); } } });
     });
-    ui.tweens.add({ targets: [nameCap, houseCap, more], alpha: 0, duration: 800, onComplete: () => { nameCap.destroy(); houseCap.destroy(); more.destroy(); } });
+    ui.tweens.add({ targets: [nameCap, houseCap, more, ...heraldry], alpha: 0, duration: 800, onComplete: () => { nameCap.destroy(); houseCap.destroy(); more.destroy(); heraldry.forEach((h) => h.destroy()); } });
     ui.letterbox(false);
     Save.checkpoint('ch2_done');
     await ui.card('Chapter 2', 'How Will They Write Your Story? — complete', 2200);

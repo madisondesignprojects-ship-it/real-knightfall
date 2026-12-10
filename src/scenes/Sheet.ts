@@ -4,15 +4,18 @@ import { Sfx } from '../core/audio';
 import { COLORS, FONT_TITLE, FONT_UI, GAME_H, GAME_W } from '../core/constants';
 import { Save } from '../core/save';
 import { houseById } from '../core/houses';
+import { openOverlay } from '../core/codex';
+import { SIGIL_H, SIGIL_W } from '../art/sigils';
 import {
   CORE_STATS, FIRST_CONSTELLATION, SIDE_STATS, WEAPONS, allocate, lightStar, progress, starState, weaponBlock, xpToNext,
 } from '../systems/progress';
 
-type Tab = 'character' | 'arms' | 'stars';
+type Tab = 'character' | 'arms' | 'stars' | 'codex';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'character', label: 'Character' },
   { id: 'arms', label: 'Arms' },
   { id: 'stars', label: 'Constellation' },
+  { id: 'codex', label: 'World Codex' },
 ];
 
 /** Journal overlay: stats + leveling (Step 3), weapons (Step 3), first constellation (Step 4). */
@@ -44,6 +47,7 @@ export class SheetScene extends Phaser.Scene {
       this.tweens.add({ targets: s, alpha: 0.05, duration: r.between(900, 3000), yoyo: true, repeat: -1, delay: r.between(0, 2000) });
     }
     this.layer = this.add.container(0, 0);
+    this.events.on('resume', () => { Controls.clear(); Controls.navQueue.length = 0; this.render(); });
     Controls.clear();
     Controls.navQueue.length = 0;
     this.render();
@@ -77,7 +81,8 @@ export class SheetScene extends Phaser.Scene {
     const id = TABS[this.tab].id;
     if (id === 'character') this.renderCharacter(p);
     else if (id === 'arms') this.renderArms(p);
-    else this.renderStars(p);
+    else if (id === 'stars') this.renderStars(p);
+    else this.renderCodex();
 
     if (this.msg) this.text(GAME_W / 2, 470, this.msg, 20, this.msgColor).setOrigin(0.5, 0).setAlign('center');
     this.text(GAME_W / 2, GAME_H - 14, Controls.isTouch ? 'tap to choose · ✕ to close' : '← → pages   ↑ ↓ choose   Enter use   Esc close', 16, '#7a7088').setOrigin(0.5, 1);
@@ -93,6 +98,12 @@ export class SheetScene extends Phaser.Scene {
   private renderCharacter(p: ReturnType<typeof progress>) {
     const hero = Save.data.hero;
     const house = hero ? houseById(hero.house) : null;
+    if (house) {
+      const glow = this.add.image(GAME_W - 118, 410, 'glow').setScale(2.4).setTint(house.glow).setAlpha(0.4).setBlendMode(Phaser.BlendModes.ADD);
+      const sg = this.add.image(GAME_W - 118, 410, `sigil_${house.id}`).setDisplaySize(SIGIL_W * 2.8, SIGIL_H * 2.8);
+      this.layer.add([glow, sg]);
+      this.text(GAME_W - 118, 508, house.motto, 13, '#b8a888').setOrigin(0.5, 1).setWordWrapWidth(200).setAlign('center');
+    }
     this.text(60, 90, hero ? `${hero.name}${house ? ' · ' + house.name : ''}` : 'Unnamed', 24, COLORS.goldText, FONT_TITLE);
     this.text(60, 128, 'Core stats', 18, COLORS.dim);
     CORE_STATS.forEach((s, i) => {
@@ -176,14 +187,24 @@ export class SheetScene extends Phaser.Scene {
     this.text(620, 250, st === 'lit' ? 'Lit' : st === 'open' ? (p.perkPoints ? 'Enter to light this star' : 'Needs a perk point') : 'Locked: light a connected star first', 17, st === 'lit' ? COLORS.goldText : COLORS.dim).setWordWrapWidth(300);
   }
 
+  private renderCodex() {
+    this.text(GAME_W / 2, 150, 'The World Codex', 34, COLORS.goldText, FONT_TITLE).setOrigin(0.5, 0);
+    this.text(GAME_W / 2, 206, 'Houses, lands, a bestiary, weapons, stats, constellations, seasons and the people of the book.', 18, '#b8a888').setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(700);
+    const b = this.text(GAME_W / 2, 300, Controls.isTouch ? 'Open the Codex' : 'Press Enter to open the Codex', 26, COLORS.paper).setOrigin(0.5, 0).setInteractive({ useHandCursor: true });
+    b.setBackgroundColor('#1d1828').setPadding(16, 10, 16, 10);
+    b.on('pointerdown', () => this.act());
+  }
+
   private count() {
     const id = TABS[this.tab].id;
+    if (id === 'codex') return 1;
     return id === 'character' ? CORE_STATS.length : id === 'arms' ? WEAPONS.length : FIRST_CONSTELLATION.stars.length;
   }
 
   private act() {
     const id = TABS[this.tab].id;
     const p = progress();
+    if (id === 'codex') { Sfx.select(); openOverlay(this, 'Codex'); return; }
     if (id === 'character') {
       const s = CORE_STATS[this.sel];
       if (allocate(s.id)) { Sfx.confirm(); this.msg = `${s.name} rises to ${Math.floor(p.core[s.id])}.`; this.msgColor = COLORS.goldText; }

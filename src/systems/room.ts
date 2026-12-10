@@ -4,6 +4,7 @@ import { Sfx } from '../core/audio';
 import { ZOOM } from '../core/constants';
 import { FRAME } from '../art/characters';
 import { UIScene } from './ui';
+import { openOverlay } from '../core/codex';
 
 export interface Interactable {
   x: number;
@@ -56,6 +57,7 @@ export abstract class RoomScene extends Phaser.Scene {
     this.exits = [];
     this.busy = false;
     this.movedDistance = 0;
+    Controls.cancel();
     this.playerShadow = this.add.image(x, y, 'shadow').setOrigin(0.5, 0.5);
     this.player = this.add.sprite(x, y, key, FRAME.down).setOrigin(0.5, 1);
     this.face(face);
@@ -72,6 +74,13 @@ export abstract class RoomScene extends Phaser.Scene {
       cam.setBounds(0, 0, this.world.w, this.world.h);
       cam.startFollow(this.player, true, 0.12, 0.12, 0, 12);
     }
+  }
+
+  /** Pause menu (Resume / Journal / Codex / Title). Ignored during cutscenes and dialogue. */
+  openPause() {
+    if (this.busy || this.ui.talking || !this.scene.isActive()) return;
+    Sfx.select();
+    openOverlay(this, 'Pause');
   }
 
   face(d: RoomScene['facing']) {
@@ -113,10 +122,12 @@ export abstract class RoomScene extends Phaser.Scene {
     this.playerShadow.setPosition(this.player.x, this.player.y - 1).setDepth(this.player.y - 0.5);
     this.player.setDepth(this.player.y);
     if (this.busy || this.ui.talking) {
+      Controls.key('KeyP');
       this.hint.setVisible(false);
       if (!this.player.anims.isPlaying || this.busy) this.player.anims.stop();
       return;
     }
+    if (Controls.cancel() || Controls.key('KeyP')) { this.openPause(); return; }
     let vx = Controls.x, vy = Controls.y;
     const len = Math.hypot(vx, vy);
     if (len > 1) { vx /= len; vy /= len; }

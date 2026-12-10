@@ -8,6 +8,7 @@ import { EYE_COLORS, EYE_STYLES, FRAME, HAIR_COLORS, HAIR_STYLES } from '../../a
 import { heroTexture } from '../../art/hero';
 import { dust, grade } from '../../fx/hd2d';
 import { UIScene } from '../../systems/ui';
+import { SIGIL_H, SIGIL_W } from '../../art/sigils';
 
 type RowId = 'body' | 'hair' | 'hairColor' | 'eyes' | 'eyeColor' | 'house' | 'name' | 'done';
 const ROWS: { id: RowId; label: string }[] = [
@@ -33,6 +34,10 @@ export class CreationScene extends Phaser.Scene {
   private banner!: Phaser.GameObjects.Image;
   private bannerGlow!: Phaser.GameObjects.Image;
   private motto!: Phaser.GameObjects.Text;
+  private rail: Phaser.GameObjects.Image[] = [];
+  private bigSigil!: Phaser.GameObjects.Image;
+  private bigGlow!: Phaser.GameObjects.Image;
+  private railHint!: Phaser.GameObjects.Text;
   private doneBtn!: Phaser.GameObjects.Text;
   private texN = 0;
   private texKey = '';
@@ -55,8 +60,16 @@ export class CreationScene extends Phaser.Scene {
     // the hole, seen from inside the light
     this.add.image(0, 0, 'hole_bg').setOrigin(0).setScale(3).setAlpha(0.55);
     this.add.rectangle(0, 0, GAME_W, GAME_H, 0x07050a, 0.45).setOrigin(0);
-    this.bannerGlow = this.add.image(250, 210, 'glow').setScale(3.4, 4).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
-    this.banner = this.add.image(250, 210, 'banner_baylor').setDisplaySize(160, 320).setAlpha(0);
+    this.bannerGlow = this.add.image(90, 270, 'glow').setScale(2.6, 3.6).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
+    this.banner = this.add.image(90, 270, 'banner_baylor').setDisplaySize(120, 240).setAlpha(0);
+    // the big illustrated sigil, and a rail with all six so every house can be seen at once
+    this.bigGlow = this.add.image(410, 262, 'glow').setScale(3.4, 3.8).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
+    this.bigSigil = this.add.image(410, 262, 'sigil_baylor').setDisplaySize(SIGIL_W * 4.2, SIGIL_H * 4.2).setAlpha(0);
+    this.rail = HOUSES.map((h, i) =>
+      this.add.image(66 + i * 74, 62, `sigil_${h.id}`).setDisplaySize(SIGIL_W * 1.15, SIGIL_H * 1.15).setAlpha(0.55)
+        .setInteractive({ useHandCursor: true })
+        .on('pointerdown', () => { this.row = ROWS.findIndex((r) => r.id === 'house'); this.hero.house = h.id; Sfx.select(); this.showBanner(); this.rebuild(); this.refresh(); }));
+    this.railHint = this.add.text(250, 108, 'Choose the house you most identify with', { fontFamily: FONT_UI, fontSize: '15px', color: '#c8b898' }).setOrigin(0.5);
     this.add.image(250, 0, 'shaft').setOrigin(0.5, 0).setScale(3, 3).setAlpha(0.35).setBlendMode(Phaser.BlendModes.ADD);
     this.add.image(250, 500, 'glow').setScale(2.6, 0.6).setTint(0xfff0c8).setAlpha(0.5).setBlendMode(Phaser.BlendModes.ADD);
     dust(this, 160, 0, 180, 520, 0xfff0d0, 3);
@@ -167,11 +180,21 @@ export class CreationScene extends Phaser.Scene {
 
   private showBanner() {
     const house = houseById(this.hero.house!);
-    this.banner.setTexture(`banner_${house.id}`).setDisplaySize(160, 320);
+    this.banner.setTexture(`banner_${house.id}`).setDisplaySize(120, 240);
     this.banner.setAlpha(0);
     this.tweens.add({ targets: this.banner, alpha: 0.95, duration: 350 });
     this.bannerGlow.setTint(house.glow);
-    this.tweens.add({ targets: this.bannerGlow, alpha: 0.35, duration: 350 });
+    this.tweens.add({ targets: this.bannerGlow, alpha: 0.3, duration: 350 });
+    this.bigSigil.setTexture(`sigil_${house.id}`).setAlpha(0).setScale(this.bigSigil.scaleX * 0.9);
+    this.bigSigil.setDisplaySize(SIGIL_W * 4.2, SIGIL_H * 4.2);
+    this.tweens.add({ targets: this.bigSigil, alpha: 1, scale: this.bigSigil.scaleX, duration: 380, ease: 'Back.easeOut' });
+    this.bigGlow.setTint(house.glow);
+    this.tweens.add({ targets: this.bigGlow, alpha: 0.4, duration: 350 });
+    this.railHint.setVisible(false);
+    HOUSES.forEach((h, i) => {
+      const on = h.id === house.id;
+      this.rail[i].setAlpha(on ? 1 : 0.5).setDisplaySize(SIGIL_W * (on ? 1.4 : 1.15), SIGIL_H * (on ? 1.4 : 1.15)).setDepth(on ? 2 : 0);
+    });
     Sfx.shimmer();
   }
 
