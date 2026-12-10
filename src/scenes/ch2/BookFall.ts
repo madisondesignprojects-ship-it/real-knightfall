@@ -103,19 +103,19 @@ export class BookFallScene extends Phaser.Scene {
     await this.tween({ targets: column, scaleY: 0.5, duration: 900, ease: 'Sine.out' });
 
     // 4. the hero rises out of the pages; the camera leans in
-    this.cameras.main.pan(162, 118, 1600, 'Sine.easeInOut');
+    this.cameras.main.pan(162, 114, 1600, 'Sine.easeInOut');
     this.cameras.main.zoomTo(5, 1600, 'Sine.easeInOut');
-    const heroSpr = this.add.sprite(162, 134, 'hero', FRAME.up).setOrigin(0.5, 1).setDepth(142).setScale(1, 0).setTintFill(0xffffff);
+    const heroSpr = this.add.sprite(162, 134, 'hero', FRAME.up).setOrigin(0.5, 1).setDepth(142).setScale(1.6, 0).setTintFill(0xffffff); // round 4: a bigger hero
     const shadow = this.add.image(162, 133, 'shadow').setDepth(139).setAlpha(0);
     Sfx.chime();
-    await this.tween({ targets: heroSpr, scaleY: 1, y: 126, duration: 1400, ease: 'Sine.out' });
+    await this.tween({ targets: heroSpr, scaleY: 1.6, y: 126, duration: 1400, ease: 'Sine.out' });
     ui.flash(0xfff4dc, 650);
     heroSpr.clearTint();
     flutter.stop();
     this.tweens.add({ targets: column, alpha: 0, duration: 1200 });
     this.tweens.add({ targets: pageLight, alpha: 0.2, scale: 0.4, duration: 1200 });
     await this.tween({ targets: heroSpr, y: 142, duration: 380, ease: 'Bounce.out' });
-    shadow.setPosition(162, 141).setAlpha(1);
+    shadow.setPosition(162, 141).setScale(1.6).setAlpha(1);
     heroSpr.setDepth(142);
     book.setDepth(130);
     Sfx.thud();

@@ -255,27 +255,43 @@ function tongue(b: Buf, [base, c1, c2, tip, w]: TongueSpec) {
  */
 export function emberaFlameHD(b: Buf) {
   const cx = 24;
-  poly(b, teardrop(cx, 37.0, 12.0, 27.0, 11.8, 0.3), (x, y) => ramp(['#f9b23a', '#ee8420', '#d85a12', '#b03a0a'], ((y - 10) / 42) * 0.6 + (Math.abs(x - cx) / 14) * 0.5), false);
-  poly(b, teardrop(cx, 39.0, 9.4, 18.5, 8.6, 0.3), (x, y) => ramp(['#2a0e06', '#1c0905', '#120604'], Math.hypot((x - cx) / 8, (y - 40) / 14)), false);
-
-  const veins: Pt[][] = [
-    [[24.0, 47.4], [23.6, 44.4], [24.6, 41.6], [23.6, 38.6], [24.6, 35.4], [23.8, 32.0], [24.6, 28.6]],
-    [[23.6, 44.4], [20.6, 43.2], [18.4, 44.2], [16.8, 42.6]],
-    [[24.6, 41.6], [27.4, 40.2], [29.6, 41.2], [31.0, 39.4]],
-    [[23.6, 38.6], [21.2, 37.0], [19.8, 34.2], [20.6, 31.6]],
-    [[24.6, 35.4], [27.0, 33.8], [28.0, 31.0], [27.2, 28.6]],
-    [[20.6, 43.2], [19.8, 46.0], [18.4, 47.6]],
-    [[27.4, 40.2], [28.6, 43.6], [27.8, 46.6]],
-    [[21.2, 37.0], [22.6, 34.0], [22.0, 31.2]],
-    [[23.8, 32.0], [21.6, 29.6], [21.8, 27.0]],
-  ];
-  for (const v of veins) {
-    stroke(b, v, 0.62, '#b8460c'); stroke(b, v, 0.36, '#ff9a26'); stroke(b, v, 0.15, '#ffe08a');
-  }
+  poly(b, teardrop(cx, 38.0, 12.4, 22.0, 12.0, 0.3), (x, y) => ramp(['#f9b23a', '#ee8420', '#d85a12', '#b03a0a'], ((y - 10) / 42) * 0.6 + (Math.abs(x - cx) / 14) * 0.5), false);
+  // round 4: a cracked molten orb sits in the flames, as on the banner
+  const OX = cx, OY = 38.6, OR = 10.8;
+  const orb: Pt[] = [];
+  for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; orb.push([OX + Math.cos(a) * OR, OY + Math.sin(a) * OR]); }
+  poly(b, orb, (x, y) => {
+    const v = (y - (OY - OR)) / (2 * OR);
+    return ramp(['#140705', '#1e0a06', '#2e0f07', '#4a1608'], Math.max(0, v * v));
+  }, false);
+  // crack network: seeded branching walks from the glowing underside up across the orb
+  const rc = rng(17);
+  const inOrb = (x: number, y: number) => Math.hypot(x - OX, y - OY) < OR - 0.7;
+  const cracks: Pt[][] = [];
+  const walk = (x: number, y: number, ang: number, len: number, depth: number) => {
+    const pts: Pt[] = [[x, y]];
+    for (let i = 0; i < len; i++) {
+      ang += (rc() - 0.5) * 0.8;
+      x += Math.cos(ang) * 1.3; y += Math.sin(ang) * 1.3;
+      if (!inOrb(x, y)) break;
+      pts.push([x, y]);
+      if (depth < 1 && rc() < 0.16) walk(x, y, ang + (rc() < 0.5 ? -1 : 1) * (0.7 + rc() * 0.6), Math.floor(len * 0.6), depth + 1);
+    }
+    if (pts.length > 1) cracks.push(pts);
+  };
+  for (let i = 0; i < 4; i++) { const a = Math.PI * (0.28 + (i / 3) * 0.44); walk(OX + Math.cos(a) * (OR - 1.2), OY + Math.sin(a) * (OR - 1.2), a + Math.PI + (rc() - 0.5) * 0.3, 15, 0); }
+  for (let i = 0; i < 3; i++) { const a = Math.PI * (1.25 + i * 0.25); walk(OX + Math.cos(a) * (OR - 1.4), OY + Math.sin(a) * (OR - 1.4), a + Math.PI + (rc() - 0.5) * 0.4, 6, 1); }
+  for (const v of cracks) stroke(b, v, 0.34, '#8a300a', false);
+  for (const v of cracks) stroke(b, v, 0.2, '#ff8a20', false);
+  for (const v of cracks) stroke(b, v, 0.06, '#ffe08a', false);
+  // molten glow pooling along the bottom of the orb
   for (let ty = 0; ty < b.h; ty++) for (let tx = 0; tx < b.w; tx++) {
     const x = (tx + 0.5) / S, y = (ty + 0.5) / S;
-    const d = Math.hypot((x - 24) / 6.0, (y - 46.2) / 3.0);
-    if (d < 1 && b.get(tx, ty)) b.set(tx, ty, ramp(['#fff2b8', '#ffc84e', '#f7921e', '#d05a10'], d));
+    const r = Math.hypot(x - OX, y - OY);
+    if (r > OR) continue;
+    const d = Math.hypot((x - OX) / 6.4, (y - (OY + OR - 0.8)) / 2.6);
+    if (d < 1) b.set(tx, ty, ramp(['#fff2b8', '#ffc84e', '#f7921e', '#c04a0c'], d));
+    else if (r > OR - 0.8 && y > OY) b.set(tx, ty, '#e0661a');
   }
 
   const tongues: TongueSpec[] = [
@@ -296,7 +312,7 @@ export function emberaFlameHD(b: Buf) {
   const rim: Pt[] = [];
   for (let i = 0; i <= 30; i++) {
     const a = Math.PI * (0.10 + (i / 30) * 0.80);
-    rim.push([cx + Math.cos(a) * 11.2, 37.0 + Math.sin(a) * 11.2]);
+    rim.push([cx + Math.cos(a) * 11.6, 38.6 + Math.sin(a) * 11.6]);
   }
   stroke(b, rim, 0.8, '#e0661a', false); stroke(b, rim, 0.42, '#ffb43a', false); stroke(b, rim.slice(6, 25), 0.18, '#fff0b0', false);
 
