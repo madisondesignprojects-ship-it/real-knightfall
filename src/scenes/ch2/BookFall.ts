@@ -154,6 +154,6 @@ export class BookFallScene extends Phaser.Scene {
     ui.letterbox(false);
     Save.checkpoint('ch2_done');
     await ui.card('Chapter 2', 'How Will They Write Your Story? — complete', 2200);
-    this.scene.start('End');
+    this.scene.start('Battle', { kind: 'field' });
   }
 }

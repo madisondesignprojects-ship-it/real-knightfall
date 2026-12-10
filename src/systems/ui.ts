@@ -165,7 +165,9 @@ export class UIScene extends Phaser.Scene {
         Sfx.select();
         this.refreshChoices();
       }
-      if (Controls.action()) {
+      const back = Controls.cancel();
+      if (back) p.idx = p.options.length - 1; // Esc picks the last option (Leave / Back)
+      if (back || Controls.action()) {
         Sfx.confirm();
         this.choiceTexts.forEach((t) => t.destroy());
         this.choiceTexts = [];

@@ -171,25 +171,10 @@ try {
   await sleep(5200); await shot('book_opens');
   await sleep(3600); await shot('hero_emerges');
   await sleep(3000); await shot('hero_named');
-  for (let i = 0; i < 30 && !(await scene()).includes('End'); i++) { await press('Enter'); await sleep(1000); }
-  await waitScene('End', 40000);
-  await sleep(2500); await shot('end_card');
-  // ---- codex from the end screen: show-all review mode ----
-  await press('KeyB'); await waitScene('Codex', 5000); await sleep(600);
-  await shot('codex_houses_locked_mode');
-  await press('KeyV'); await sleep(500);
-  await shot('codex_houses');
-  await press('ArrowDown'); await sleep(300); await press('ArrowDown'); await sleep(300); await shot('codex_house_entry');
-  await press('ArrowRight'); await sleep(300); await shot('codex_lands');
-  await press('ArrowRight'); await sleep(300); await shot('codex_bestiary');
-  await press('ArrowRight'); await sleep(300); await shot('codex_weapons');
-  await press('ArrowRight'); await sleep(300); await press('ArrowDown', 3); await sleep(300); await shot('codex_stats');
-  await press('ArrowRight'); await sleep(300); await press('ArrowDown'); await sleep(300); await shot('codex_constellations');
-  await press('ArrowRight'); await sleep(300); await shot('codex_seasons');
-  await press('ArrowRight'); await sleep(300); await shot('codex_people');
-  await press('KeyV');
-  await press('Escape'); await waitScene('End', 5000);
-  log('codex OK');
+  for (let i = 0; i < 30 && !(await scene()).includes('Battle'); i++) { await press('Enter'); await sleep(1000); }
+  await waitScene('Battle', 40000);
+  await sleep(2500); await shot('field_battle');
+  // round 4: the battle, homeland, merchant and standing are covered by scripts/r4.mjs
   log('save', JSON.stringify(await kf('window.__kf.save()')));
   log('PLAYTEST PASSED');
 } catch (e) {

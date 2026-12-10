@@ -15,6 +15,7 @@ export type Unlock =
   | 'ch1'         // a story has been started
   | 'hero'        // the character has been created (Chapter 2)
   | `own:${HouseId}` // the player belongs to this house
+  | `flag:${string}` // a save flag is set (e.g. fieldWon)
   | 'story';      // needs a story beat that is not built yet / not defined in the scripts
 
 export interface Entry {
@@ -133,8 +134,9 @@ const bestiary: Entry[] = [
     tbd: ['Whether they fight, speak or flee.', ...BEAST_TBD_COMMON, 'Source and full history of the Ashed (intentionally undefined).'],
   }),
   L('bestiary', 'b_bandits', {
-    name: 'Bandits', sub: 'Named in the scripts only', icon: 'ic_bandit', status: 'partial', unlock: 'story',
-    hint: 'No bandit encounters are built yet.',
+    name: 'Bandits', sub: 'Named in the scripts · placeholder roles', icon: 'ic_bandit', status: 'partial', unlock: 'flag:fieldWon',
+    hint: 'Fight bandits in the opening battle.',
+    placeholderNote: 'The Brute (Tank), Cutthroat (Striker) and the camp’s stragglers are build placeholders.',
     body: ['The world is populated by living NPCs with routines, including bandits. Bandit camps are listed among the places in the world.', 'Events can happen without the player triggering them.'],
     tbd: ['Types, roles and numbers.', ...BEAST_TBD_COMMON],
   }),
@@ -145,10 +147,11 @@ const bestiary: Entry[] = [
     tbd: ['Every species.', ...BEAST_TBD_COMMON],
   }),
   L('bestiary', 'b_field', {
-    name: 'The Two Foes in the Field', sub: 'The opening field battle', icon: 'ic_captors', status: 'partial', unlock: 'story',
-    hint: 'Met in the opening field battle (not built yet).',
-    body: ['After emerging from the book, the player wakes in a field during a battle, captured while travelling toward their house’s homeland. After defeating two enemies, the player rescues a little girl.'],
-    tbd: ['Who the two enemies are.', 'Their look, weapons and roles.'],
+    name: 'The Two Foes in the Field', sub: 'The opening field battle · placeholder bandits', icon: 'ic_captors', status: 'partial', unlock: 'flag:fieldWon',
+    hint: 'Met in the opening field battle.',
+    body: ['After emerging from the book, the player wakes in a field during a battle, captured while travelling toward their house’s homeland. After defeating two enemies, the player rescues a little girl.', 'In the build they are a Bandit Brute (Tank: shields a wounded ally, heavy swings that can stun) and a Bandit Cutthroat (Striker: hunts the weakest, dirty cuts cause bleeding).'],
+    tbd: ['Who the two enemies really are.', 'Their look, weapons and roles.'],
+    placeholderNote: 'Bandits stand in for the two foes until the scripts define them. Their stats are build placeholders.',
   }),
   L('bestiary', 'b_unknown_1', {
     name: 'Undiscovered Creature', sub: 'Placeholder', icon: 'ic_unknown', status: 'tbd', unlock: 'story',
@@ -275,17 +278,52 @@ const people: Entry[] = [
   L('people', 'p_mom', { name: 'Mom', sub: 'Chapter 1', icon: 'ic_mom', status: 'partial', unlock: 'ch1', hint: 'Start the story.', body: ['The boy’s mother. She tells him to get ready for school, makes sure he eats breakfast, and asks how school was.'], tbd: ['Her name and anything beyond Chapter 1.'] }),
   L('people', 'p_hero', { name: 'Your Character', sub: 'A hedge knight', icon: 'ic_hero', status: 'partial', unlock: 'hero', hint: 'Create your character.', body: ['Poor, unproven and free to wander, fight, steal, serve or rise. The player is not the chosen one at the start.', 'You choose a body (boy or girl), hair, eyes, a house and sigil, and a name.'], tbd: ['Backstory beyond the opening.'] }),
   L('people', 'p_girl', {
-    name: 'The Rescued Girl', sub: 'Companion', icon: 'ic_girl', status: 'partial', unlock: 'story', hint: 'Met after the opening field battle (not built yet).',
+    name: 'The Rescued Girl', sub: 'Companion', icon: 'ic_girl', status: 'partial', unlock: 'flag:fieldWon', hint: 'Met after the opening field battle.', placeholderNote: 'In the build she is called “the Girl”: her name, look and abilities (Mend, Rally, Throw a stone) are placeholders. She is never targeted, cannot die and is in no romance system.',
     body: ['About 9 to 10 years old, and of the same house you chose. Rescued after the opening battle; the goal is to take her safely home.', 'A permanent support companion. Not a frontline fighter, she cannot die or be permanently lost. She is excluded from all romance systems.'],
     tbd: ['Her name, look and abilities.', 'The larger reveal behind her rescue (intentionally undefined).'],
   }),
   L('people', 'p_another', { name: '"Another"', sub: 'An unknown entity', icon: 'ic_another', status: 'tbd', unlock: 'story', hint: 'Hidden story.', body: ['An entity who has touched the Ashed. Its identity and nature remain unknown.'], tbd: ['Everything. The scripts say not to invent it.'] }),
   L('people', 'p_clergy', { name: 'High Priests & Doctors', sub: 'Named in the scripts', icon: 'ic_clergy', status: 'partial', unlock: 'story', hint: 'Met later.', body: ['They have never found a logical explanation for the Ashed burning from within.'], tbd: ['Individuals, orders and where they serve.'] }),
-  L('people', 'p_trainers', { name: 'Trainers & Merchants', sub: 'Named in the scripts', icon: 'ic_pickpocket', status: 'partial', unlock: 'story', hint: 'Met later.', body: ['Each house’s trainers teach its common weapons. Merchants buy and sell, with mostly fixed prices and some regional variation.'], tbd: ['Specific people, shops, currency and prices.'] }),
+  L('people', 'p_trainers', { name: 'Trainers & Merchants', sub: 'Named in the scripts', icon: 'ic_pickpocket', status: 'partial', unlock: 'flag:fieldWon', hint: 'Met in the first homeland.', placeholderNote: 'The village merchant, its goods and prices are build placeholders.', body: ['Each house’s trainers teach its common weapons. Merchants buy and sell, with mostly fixed prices and some regional variation.'], tbd: ['Specific people, shops, currency and prices.'] }),
+];
+
+
+// ---------- ROUND 4: first homeland and Step 5 systems (build placeholders) ----------
+const r4: Entry[] = [
+  L('lands', 'land_first', {
+    name: 'The First Homeland', sub: 'Your house’s land · placeholder village', icon: 'land_walton', status: 'tbd', unlock: 'flag:fieldWon', hint: 'Reached after the opening battle.',
+    body: ['A village, a road and the wilderness, themed by your own house’s biome (desert, long grass, paradise city, frozen north, gothic stone or tropical island).', 'Villagers: an elder, a merchant, a gate guard, a villager and a travelling trader of another house. A bandit camp lies east of the road.'],
+    tbd: ['Which house’s homeland comes first (Jacob to pick).', 'The village’s name, its people and their names.', 'Its real layout and landmarks.'],
+    placeholderNote: 'The whole village is a build placeholder until the first homeland is chosen.',
+  }),
+  L('houses', 'standing_rules', {
+    name: 'Standing in play', sub: 'How deeds move standing · placeholder numbers', icon: 'ic_poise', status: 'tbd', unlock: 'flag:fieldWon', hint: 'Reached after the opening battle.',
+    body: ['Your own house starts at +10, the others at 0. Labels: Hated, Distrusted, Unknown, Known (5+), Trusted (15+), Honoured (40+).', 'A deed changes standing with one house. Word travels: every other house shifts by a quarter of that change.', 'Clearing the road bandits for the elder: +8 with your house. Helping the trader: +6 with the trader’s house. Getting caught stealing: -6 with your house and a 10-coin fine. The gate guard greets you according to your standing.'],
+    tbd: ['Standing numbers, thresholds and consequences.', 'Which houses hear of which deeds.'],
+    placeholderNote: 'All standing numbers and rules here are build placeholders.',
+  }),
+  L('stats', 'sys_battle', {
+    name: 'On-ground Battle', sub: 'Turn-based party tactics · placeholder numbers', icon: 'ic_brawn', status: 'tbd', unlock: 'flag:fieldWon', hint: 'Fight the opening battle.',
+    body: ['Turn order by speed (Dexterity). Commands: Attack, your house skill, Defend (halves damage) and Item.', 'Status effects: Bleed (2 damage a turn), Stun (lose a turn), Guard, Rally (+30% damage), Weak (-30% damage). Luck gives critical hits (x1.5). Brawn and Vigor raise attack and health; armour and Poise reduce damage.', 'House skills: Baylor Mighty Blow, Sisaliss Quick Cuts, Walton Aimed Shot, Embera Brazen Rush, Mithius Curse, the Chosen Blessing.', 'The opening battle gives 120 XP; road bandits give 45.'],
+    tbd: ['Every battle number.', 'Real house skills and enemy roles.'],
+    placeholderNote: 'House skill names, numbers and the XP rewards are build placeholders.',
+  }),
+  L('stats', 'sys_coin', {
+    name: 'Currency & Merchants', sub: 'Coin, goods and gear · placeholder', icon: 'ic_luck', status: 'tbd', unlock: 'flag:fieldWon', hint: 'Reached after the opening battle.',
+    body: ['Coin is earned from battles, rewards and theft. The merchant sells tonics, bandages, armour and the level-gated weapons, and buys at half price. Trusted standing gives 10% off.', 'Weapons still obey their level, stat and star gates when equipped.'],
+    tbd: ['The currency’s name.', 'Prices and regional variation.'],
+    placeholderNote: '“Coin”, the goods and all prices are build placeholders.',
+  }),
+  L('stats', 'sys_crime', {
+    name: 'Stealing & Pickpocketing', sub: 'Odds of being caught · placeholder', icon: 'ic_pickpocket', status: 'tbd', unlock: 'flag:fieldWon', hint: 'Reached after the opening battle.',
+    body: ['Every attempt shows its % chance to be caught. Pickpocketing and Sneak lower the odds and grow each time you succeed. Each earlier catch, and a watchful target such as a guard, raise them.', 'Caught: -6 standing with the village’s house, a 10-coin fine at the gate, and the merchant won’t trade until it is paid. Refusing the fine costs more standing. Prison comes later (build step 6).'],
+    tbd: ['Real odds and penalties.', 'Prison, escape and the slavery systems (step 6).'],
+    placeholderNote: 'The odds formula and penalties are build placeholders.',
+  }),
 ];
 
 export const ENTRIES: Entry[] = [
-  ...houseEntries, houseGeneral, ...landEntries, ...bestiary, ...weaponEntries, ...statEntries, ...starEntries, ...seasonEntries, ...people,
+  ...houseEntries, houseGeneral, ...r4.filter((e) => e.section === 'houses'), ...landEntries, ...bestiary, ...weaponEntries, ...statEntries, ...starEntries, ...seasonEntries, ...people, ...r4.filter((e) => e.section !== 'houses'),
 ];
 
 export const entriesOf = (s: SectionId) => ENTRIES.filter((e) => e.section === s);

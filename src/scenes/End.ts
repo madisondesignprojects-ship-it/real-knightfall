@@ -12,6 +12,8 @@ import { gainXp, progress } from '../systems/progress';
 import { openOverlay } from '../core/codex';
 import { SIGIL_H, SIGIL_W } from '../art/sigils';
 
+const DEBUG = typeof location !== 'undefined' && /[?&]debug\b/.test(location.search);
+
 /**
  * Where the story currently stops (next: the field battle, build Step 5).
  * Also hosts the Step 3-4 preview: character sheet, weapon gates, first constellation.
@@ -52,17 +54,17 @@ export class EndScene extends Phaser.Scene {
     const btns: [string, string, () => void][] = [
       ['C', 'Journal', () => this.openSheet()],
       ['B', 'World Codex', () => this.openCodex()],
-      ['T', 'Train (+60 XP)', () => this.train()],
       ['Enter', 'Title screen', () => { Sfx.confirm(); this.scene.start('Title'); }],
     ];
+    if (DEBUG) btns.splice(2, 0, ['T', 'Train (+60 XP, debug)', () => this.train()]);
     btns.forEach(([k, label, fn], i) => {
-      const t = this.add.text(GAME_W / 2 + (i - 1.5) * 224, GAME_H - 56, `${Controls.isTouch ? '' : `[${k}] `}${label}`, {
+      const t = this.add.text(GAME_W / 2 + (i - (btns.length - 1) / 2) * 224, GAME_H - 56, `${Controls.isTouch ? '' : `[${k}] `}${label}`, {
         fontFamily: FONT_UI, fontSize: '18px', color: COLORS.paper, backgroundColor: '#1d1828', padding: { x: 10, y: 8 },
       }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setAlpha(0);
       t.on('pointerdown', fn);
       this.tweens.add({ targets: t, alpha: 1, delay: 1500 + i * 150, duration: 600 });
     });
-    this.add.text(GAME_W / 2, GAME_H - 18, 'Build preview of steps 3–4. XP will come from real activities once they exist.', { fontFamily: FONT_UI, fontSize: '14px', color: '#6a6070' }).setOrigin(0.5);
+    this.add.text(GAME_W / 2, GAME_H - 18, 'XP now comes from battle. The test-XP button is only shown with ?debug.', { fontFamily: FONT_UI, fontSize: '14px', color: '#6a6070' }).setOrigin(0.5);
     grade(this, 'book', { tilt: 0, bloom: 0.4, vignette: 0.5 });
     this.cameras.main.fadeIn(1200, 0, 0, 0);
     this.events.on('resume', () => { Controls.clear(); this.refresh(); });
@@ -111,7 +113,7 @@ export class EndScene extends Phaser.Scene {
     if (!this.armed) return;
     if (Controls.key('KeyC') || Controls.key('Tab')) this.openSheet();
     else if (Controls.key('KeyB')) this.openCodex();
-    else if (Controls.key('KeyT')) this.train();
+    else if (DEBUG && Controls.key('KeyT')) this.train();
     else if (Controls.key('Enter') || Controls.key('NumpadEnter')) { Sfx.confirm(); this.scene.start('Title'); }
   }
 }

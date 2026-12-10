@@ -22,6 +22,7 @@ export const CodexState = {
     const hero = Save.data.hero;
     if (e.unlock === 'ch1') return Save.exists() || !!hero;
     if (e.unlock === 'hero') return !!hero;
+    if (e.unlock.startsWith('flag:')) return Save.flag(e.unlock.slice(5));
     if (e.unlock.startsWith('own:')) return hero?.house === e.unlock.slice(4);
     return false; // 'story': needs a beat that is not built / defined yet
   },
@@ -30,7 +31,7 @@ export const CodexState = {
 };
 
 /** Pause `from`, open an overlay scene on top, and resume `from` when it closes. */
-export function openOverlay(from: Phaser.Scene, key: 'Sheet' | 'Codex' | 'Pause', data: Record<string, unknown> = {}) {
+export function openOverlay(from: Phaser.Scene, key: 'Sheet' | 'Codex' | 'Pause' | 'Bag', data: Record<string, unknown> = {}) {
   from.scene.pause();
   from.scene.launch(key, { from: from.scene.key, ...data });
   from.scene.bringToTop(key);

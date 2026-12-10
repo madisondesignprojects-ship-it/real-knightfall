@@ -16,6 +16,9 @@ import { EndScene } from './scenes/End';
 import { SheetScene } from './scenes/Sheet';
 import { CodexScene } from './scenes/Codex';
 import { PauseScene } from './scenes/Pause';
+import { BattleScene } from './scenes/Battle';
+import { HomelandScene } from './scenes/ch3/Homeland';
+import { BagScene } from './scenes/Bag';
 import { Save } from './core/save';
 import { watchPerformance } from './fx/hd2d';
 
@@ -30,7 +33,7 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 3 },
   // World scenes first; the UI overlay is last so it draws on top.
-  scene: [BootScene, TitleScene, BedroomScene, KitchenScene, StreetScene, ClockScene, BookOpenScene, HoleScene, CreationScene, BookFallScene, EndScene, SheetScene, CodexScene, PauseScene, UIScene],
+  scene: [BootScene, TitleScene, BedroomScene, KitchenScene, StreetScene, ClockScene, BookOpenScene, HoleScene, CreationScene, BookFallScene, HomelandScene, BattleScene, EndScene, SheetScene, CodexScene, PauseScene, BagScene, UIScene],
 });
 
 watchPerformance(game);
