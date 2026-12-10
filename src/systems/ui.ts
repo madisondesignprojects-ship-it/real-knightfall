@@ -1,0 +1,309 @@
+import Phaser from 'phaser';
+import { Controls } from '../core/controls';
+import { Sfx } from '../core/audio';
+import { COLORS, FONT_TITLE, FONT_UI, GAME_H, GAME_W } from '../core/constants';
+
+type Pending = { kind: 'say'; lines: string[]; idx: number; resolve: () => void } | { kind: 'choose'; options: string[]; idx: number; resolve: (i: number) => void };
+
+/**
+ * Overlay scene that always runs above the world: dialogue, choices,
+ * objective note, chapter cards, letterbox bars and touch controls.
+ * Rendered at full resolution with no post-processing, so text stays crisp.
+ */
+export class UIScene extends Phaser.Scene {
+  private box!: Phaser.GameObjects.Container;
+  private boxText!: Phaser.GameObjects.Text;
+  private nameTag!: Phaser.GameObjects.Container;
+  private nameText!: Phaser.GameObjects.Text;
+  private arrow!: Phaser.GameObjects.Text;
+  private choiceTexts: Phaser.GameObjects.Text[] = [];
+  private pending: Pending | null = null;
+  private typed = 0;
+  private full = '';
+  private objText!: Phaser.GameObjects.Text;
+  private bars: Phaser.GameObjects.Rectangle[] = [];
+  private keysHint?: Phaser.GameObjects.Container;
+  private stick?: { base: Phaser.GameObjects.Arc; knob: Phaser.GameObjects.Arc; btn: Phaser.GameObjects.Container; id: number | null; ox: number; oy: number };
+  touchEnabled = true;
+  private blipT = 0;
+
+  constructor() {
+    super({ key: 'UI', active: false });
+  }
+
+  static get(scene: Phaser.Scene) {
+    return scene.scene.get('UI') as UIScene;
+  }
+
+  create() {
+    // letterbox
+    this.bars = [
+      this.add.rectangle(0, -60, GAME_W, 60, 0x000000).setOrigin(0).setDepth(5),
+      this.add.rectangle(0, GAME_H, GAME_W, 60, 0x000000).setOrigin(0).setDepth(5),
+    ];
+
+    // dialogue box
+    const g = this.add.graphics();
+    g.fillStyle(COLORS.panel, 0.94).fillRoundedRect(0, 0, 800, 118, 10);
+    g.lineStyle(3, COLORS.gold, 1).strokeRoundedRect(0, 0, 800, 118, 10);
+    g.lineStyle(1, COLORS.gold, 0.35).strokeRoundedRect(6, 6, 788, 106, 7);
+    this.boxText = this.add.text(30, 24, '', { fontFamily: FONT_UI, fontSize: '26px', color: COLORS.paper, wordWrap: { width: 740 }, lineSpacing: 6 });
+    this.arrow = this.add.text(770, 88, '▼', { fontFamily: FONT_UI, fontSize: '18px', color: COLORS.goldText });
+    this.tweens.add({ targets: this.arrow, y: 92, duration: 400, yoyo: true, repeat: -1 });
+    this.box = this.add.container(80, 404, [g, this.boxText, this.arrow]).setDepth(10).setVisible(false);
+    const tg = this.add.graphics();
+    tg.fillStyle(COLORS.gold, 1).fillRoundedRect(0, 0, 160, 34, 6);
+    this.nameText = this.add.text(80, 17, '', { fontFamily: FONT_UI, fontSize: '22px', color: '#1a1220', fontStyle: 'bold' }).setOrigin(0.5);
+    this.nameTag = this.add.container(100, 384, [tg, this.nameText]).setDepth(11).setVisible(false);
+
+    // objective note (a line in the boy's head, not a tutorial)
+    this.objText = this.add.text(28, 24, '', { fontFamily: FONT_UI, fontSize: '22px', color: COLORS.paper, stroke: '#120d18', strokeThickness: 5 }).setAlpha(0).setDepth(4);
+
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (this.pending) {
+        if (this.pending.kind === 'choose') {
+          const hit = this.choiceTexts.findIndex((t) => t.getBounds().contains(p.x, p.y));
+          if (hit >= 0) { this.pending.idx = hit; this.refreshChoices(); }
+          else return;
+        }
+        Controls.pressAction();
+        return;
+      }
+      if (!this.touchEnabled) {
+        Controls.pressAny();
+        return;
+      }
+      if (Controls.isTouch && this.stick) {
+        if (p.x < GAME_W * 0.5) {
+          this.stick.id = p.id; this.stick.ox = p.x; this.stick.oy = p.y;
+          this.stick.base.setPosition(p.x, p.y).setAlpha(0.5); this.stick.knob.setPosition(p.x, p.y).setAlpha(0.8);
+        } else {
+          Controls.pressAction();
+          this.tweens.add({ targets: this.stick.btn, scale: 0.85, duration: 60, yoyo: true });
+        }
+      } else {
+        Controls.pressAction();
+      }
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      const s = this.stick;
+      if (!s || s.id !== p.id) return;
+      const dx = p.x - s.ox, dy = p.y - s.oy;
+      const d = Math.min(1, Math.hypot(dx, dy) / 50);
+      const a = Math.atan2(dy, dx);
+      s.knob.setPosition(s.ox + Math.cos(a) * d * 50, s.oy + Math.sin(a) * d * 50);
+      Controls.touchX = d > 0.25 ? Math.cos(a) * d : 0;
+      Controls.touchY = d > 0.25 ? Math.sin(a) * d : 0;
+    });
+    const release = (p: Phaser.Input.Pointer) => {
+      const s = this.stick;
+      if (!s || s.id !== p.id) return;
+      s.id = null; Controls.touchX = 0; Controls.touchY = 0;
+      s.base.setPosition(130, 420).setAlpha(0.25); s.knob.setPosition(130, 420).setAlpha(0.35);
+    };
+    this.input.on('pointerup', release);
+    this.input.on('pointerupoutside', release);
+
+    if (Controls.isTouch) {
+      const base = this.add.circle(130, 420, 56, 0xffffff, 0.12).setStrokeStyle(3, 0xffffff, 0.4).setAlpha(0.25).setDepth(3);
+      const knob = this.add.circle(130, 420, 24, 0xffffff, 0.5).setAlpha(0.35).setDepth(3);
+      const bc = this.add.circle(0, 0, 40, COLORS.gold, 0.35).setStrokeStyle(3, 0xffffff, 0.5);
+      const bt = this.add.text(0, 0, '✋', { fontSize: '30px' }).setOrigin(0.5);
+      const btn = this.add.container(840, 430, [bc, bt]).setDepth(3).setAlpha(0.8);
+      this.stick = { base, knob, btn, id: null, ox: 130, oy: 420 };
+    }
+  }
+
+  setTouchVisible(v: boolean) {
+    if (!this.stick) return;
+    [this.stick.base, this.stick.knob, this.stick.btn].forEach((o) => o.setVisible(v));
+  }
+
+  update(_t: number, dt: number) {
+    const p = this.pending;
+    if (!p) return;
+    if (p.kind === 'say') {
+      if (this.typed < this.full.length) {
+        this.typed = Math.min(this.full.length, this.typed + dt * 0.05);
+        this.boxText.setText(this.full.slice(0, Math.floor(this.typed)));
+        this.blipT -= dt;
+        if (this.blipT <= 0) { Sfx.blip(); this.blipT = 70; }
+        this.arrow.setVisible(false);
+        if (Controls.action()) { this.typed = this.full.length; this.boxText.setText(this.full); }
+        return;
+      }
+      this.arrow.setVisible(true);
+      if (Controls.action()) {
+        p.idx++;
+        if (p.idx >= p.lines.length) {
+          this.closeBox();
+          this.pending = null;
+          p.resolve();
+        } else this.showLine(p.lines[p.idx]);
+      }
+    } else {
+      const n = Controls.nav();
+      if (n === 'up' || n === 'down') {
+        p.idx = (p.idx + (n === 'up' ? -1 : 1) + p.options.length) % p.options.length;
+        Sfx.select();
+        this.refreshChoices();
+      }
+      if (Controls.action()) {
+        Sfx.confirm();
+        this.choiceTexts.forEach((t) => t.destroy());
+        this.choiceTexts = [];
+        this.closeBox();
+        this.pending = null;
+        p.resolve(p.idx);
+      }
+    }
+  }
+
+  private openBox(speaker?: string) {
+    this.box.setVisible(true).setAlpha(1);
+    this.nameTag.setVisible(!!speaker);
+    if (speaker) this.nameText.setText(speaker);
+    this.setTouchVisible(false);
+  }
+
+  private closeBox() {
+    this.box.setVisible(false);
+    this.nameTag.setVisible(false);
+    this.setTouchVisible(true);
+  }
+
+  private showLine(s: string) {
+    this.full = s;
+    this.typed = 0;
+    this.boxText.setText('');
+  }
+
+  say(lines: string | string[], speaker?: string): Promise<void> {
+    const arr = Array.isArray(lines) ? lines : [lines];
+    Controls.clear();
+    this.openBox(speaker);
+    this.showLine(arr[0]);
+    return new Promise((resolve) => {
+      this.pending = { kind: 'say', lines: arr, idx: 0, resolve };
+    });
+  }
+
+  choose(prompt: string, options: string[], speaker?: string): Promise<number> {
+    Controls.clear();
+    Controls.navQueue.length = 0;
+    this.openBox(speaker);
+    this.full = prompt;
+    this.typed = prompt.length;
+    this.boxText.setText(prompt);
+    this.arrow.setVisible(false);
+    this.choiceTexts = options.map((o, i) =>
+      this.add.text(GAME_W - 110, 380 - (options.length - i) * 44, o, {
+        fontFamily: FONT_UI, fontSize: '24px', color: COLORS.paper, backgroundColor: '#15121fee', padding: { x: 16, y: 6 },
+      }).setOrigin(1, 0).setDepth(12),
+    );
+    return new Promise((resolve) => {
+      this.pending = { kind: 'choose', options, idx: 0, resolve };
+      this.refreshChoices();
+    });
+  }
+
+  private refreshChoices() {
+    const p = this.pending;
+    if (!p || p.kind !== 'choose') return;
+    this.choiceTexts.forEach((t, i) => {
+      const on = i === p.idx;
+      t.setText((on ? '▶ ' : '   ') + p.options[i]);
+      t.setColor(on ? COLORS.goldText : COLORS.paper);
+    });
+  }
+
+  get talking() {
+    return !!this.pending;
+  }
+
+  objective(text: string) {
+    this.objText.setText('✎ ' + text);
+    this.tweens.killTweensOf(this.objText);
+    this.objText.setAlpha(0).setX(10);
+    this.tweens.add({ targets: this.objText, alpha: 1, x: 28, duration: 600, ease: 'Sine.out' });
+    this.tweens.add({ targets: this.objText, alpha: 0.55, delay: 5000, duration: 1200 });
+  }
+
+  clearObjective() {
+    this.tweens.add({ targets: this.objText, alpha: 0, duration: 400 });
+  }
+
+  letterbox(on: boolean, ms = 700) {
+    this.tweens.add({ targets: this.bars[0], y: on ? 0 : -60, duration: ms, ease: 'Sine.inOut' });
+    this.tweens.add({ targets: this.bars[1], y: on ? GAME_H - 60 : GAME_H, duration: ms, ease: 'Sine.inOut' });
+    this.setTouchVisible(!on);
+  }
+
+  /** Big centred title card. Resolves after it fades out. */
+  card(title: string, sub = '', hold = 2200, waitForPress = false): Promise<void> {
+    const bg = this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000000, 1).setOrigin(0).setDepth(20).setAlpha(0);
+    const t = this.add.text(GAME_W / 2, GAME_H / 2 - 18, title, { fontFamily: FONT_TITLE, fontSize: '44px', color: '#f0e2b8', align: 'center' }).setOrigin(0.5).setDepth(21).setAlpha(0);
+    const s = this.add.text(GAME_W / 2, GAME_H / 2 + 36, sub, { fontFamily: FONT_TITLE, fontSize: '22px', color: '#b8a888', align: 'center' }).setOrigin(0.5).setDepth(21).setAlpha(0);
+    return new Promise((resolve) => {
+      this.tweens.add({ targets: bg, alpha: 1, duration: 600 });
+      this.tweens.add({
+        targets: [t, s], alpha: 1, duration: 1200, delay: 400,
+        onComplete: () => {
+          const out = () => this.tweens.add({ targets: [t, s, bg], alpha: 0, duration: 900, onComplete: () => { bg.destroy(); t.destroy(); s.destroy(); resolve(); } });
+          if (waitForPress) {
+            Controls.clear();
+            const ev = this.time.addEvent({ delay: 50, loop: true, callback: () => { if (Controls.any()) { ev.remove(); out(); } } });
+          } else this.time.delayedCall(hold, out);
+        },
+      });
+    });
+  }
+
+  /** Arrow-key glyphs (or a drag hint on touch) that teach movement without words. */
+  showMoveHint(x: number, y: number) {
+    this.hideMoveHint();
+    const c = this.add.container(x, y).setDepth(6);
+    if (Controls.isTouch) {
+      const ring = this.add.circle(0, 0, 34, 0xffffff, 0.1).setStrokeStyle(3, 0xffffff, 0.7);
+      const dot = this.add.circle(0, 0, 12, 0xffffff, 0.85);
+      c.add([ring, dot]);
+      this.tweens.add({ targets: dot, x: 22, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    } else {
+      const keys: [number, number, string][] = [[0, -40, '↑'], [-40, 0, '←'], [0, 0, '↓'], [40, 0, '→']];
+      const caps = keys.map(([kx, ky, s]) => {
+        const g = this.add.graphics();
+        g.fillStyle(0x15121f, 0.85).fillRoundedRect(-17, -17, 34, 34, 6);
+        g.lineStyle(2, COLORS.gold, 0.9).strokeRoundedRect(-17, -17, 34, 34, 6);
+        const t = this.add.text(0, 0, s, { fontFamily: FONT_UI, fontSize: '22px', color: COLORS.paper }).setOrigin(0.5);
+        const cap = this.add.container(kx, ky, [g, t]);
+        c.add(cap);
+        return cap;
+      });
+      let i = 0;
+      this.time.addEvent({ delay: 450, loop: true, callback: () => {
+        if (!c.active) return;
+        caps.forEach((k, j) => k.setScale(j === i ? 0.86 : 1).setAlpha(j === i ? 1 : 0.65));
+        i = (i + 1) % caps.length;
+      } });
+    }
+    c.setAlpha(0);
+    this.tweens.add({ targets: c, alpha: 1, duration: 500 });
+    this.keysHint = c;
+  }
+
+  hideMoveHint() {
+    const k = this.keysHint;
+    if (!k) return;
+    this.keysHint = undefined;
+    this.tweens.add({ targets: k, alpha: 0, duration: 400, onComplete: () => k.destroy() });
+  }
+
+  flash(color = 0xffffff, ms = 600) {
+    const r = this.add.rectangle(0, 0, GAME_W, GAME_H, color, 1).setOrigin(0).setDepth(19);
+    this.tweens.add({ targets: r, alpha: 0, duration: ms, onComplete: () => r.destroy() });
+  }
+
+  caption(text: string, y = GAME_H - 110, size = 30) {
+    return this.add.text(GAME_W / 2, y, text, { fontFamily: FONT_UI, fontSize: `${size}px`, color: COLORS.paper, stroke: '#120d18', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setDepth(8);
+  }
+}

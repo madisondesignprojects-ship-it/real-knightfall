@@ -1,0 +1,45 @@
+import Phaser from 'phaser';
+import { GAME_H, GAME_W } from './core/constants';
+import './core/controls';
+import { BootScene } from './scenes/Boot';
+import { TitleScene } from './scenes/Title';
+import { UIScene } from './systems/ui';
+import { BedroomScene } from './scenes/ch1/Bedroom';
+import { KitchenScene } from './scenes/ch1/Kitchen';
+import { StreetScene } from './scenes/ch1/Street';
+import { ClockScene } from './scenes/ch1/Clock';
+import { BookOpenScene } from './scenes/ch1/BookOpen';
+import { HoleScene } from './scenes/ch2/Hole';
+import { CreationScene } from './scenes/ch2/Creation';
+import { BookFallScene } from './scenes/ch2/BookFall';
+import { EndScene } from './scenes/End';
+import { Save } from './core/save';
+import { watchPerformance } from './fx/hd2d';
+
+const game = new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: 'game',
+  width: GAME_W,
+  height: GAME_H,
+  backgroundColor: '#0b0a10',
+  pixelArt: true,
+  roundPixels: true,
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  input: { activePointers: 3 },
+  // World scenes first; the UI overlay is last so it draws on top.
+  scene: [BootScene, TitleScene, BedroomScene, KitchenScene, StreetScene, ClockScene, BookOpenScene, HoleScene, CreationScene, BookFallScene, EndScene, UIScene],
+});
+
+watchPerformance(game);
+
+// Small read-only hook for automated play-testing.
+(window as unknown as { __kf: object }).__kf = {
+  game,
+  scene: () => game.scene.getScenes(true).map((s) => s.scene.key).filter((k) => k !== 'UI'),
+  player: () => {
+    const s = game.scene.getScenes(true).find((x) => (x as unknown as { player?: Phaser.GameObjects.Sprite }).player) as unknown as { player?: Phaser.GameObjects.Sprite; busy?: boolean } | undefined;
+    return s?.player ? { x: s.player.x, y: s.player.y, busy: s.busy } : null;
+  },
+  save: () => Save.data,
+  talking: () => (game.scene.getScene('UI') as unknown as { talking: boolean }).talking,
+};

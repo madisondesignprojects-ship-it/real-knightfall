@@ -1,0 +1,15 @@
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+p.on('pageerror', e => console.log('PAGEERR', e.message));
+p.on('console', m => console.log('CONSOLE', m.type(), m.text().slice(0, 200)));
+const s = (ms) => new Promise(r => setTimeout(r, ms));
+await p.goto('http://localhost:4173/?fx=low');
+await p.evaluate(() => localStorage.clear());
+await s(3500);
+await p.keyboard.press('Enter');
+await s(5000);
+console.log(await p.evaluate(() => { const sc = window.__kf.game.scene.getScene('Bedroom'); return JSON.stringify({ ev: sc.time._active.map(e => [e.delay, e.elapsed, e.loop, e.paused, e.hasDispatched]), pending: sc.time._pendingInsertion.length, now: sc.time.now, busy: sc.busy, ui: !!window.__kf.game.scene.getScene('UI').sys.isActive(), objs: sc.children.length }); }));
+await s(3000);
+console.log(await p.evaluate(() => { const sc = window.__kf.game.scene.getScene('Bedroom'); return JSON.stringify({ ts: sc.time.timeScale, ets: sc.time._active.map(e => e.timeScale), delta: window.__kf.game.loop.delta, raw: window.__kf.game.loop.rawDelta, sp: sc.time.startTime, now: sc.time.now, objs: sc.children.length, fps: window.__kf.game.loop.actualFps }); }));
+await b.close();
