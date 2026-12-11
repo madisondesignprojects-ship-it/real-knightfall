@@ -293,7 +293,7 @@ const r4: Entry[] = [
   L('stats', 'sys_horses', {
     name: 'Horses', sub: 'Step 6, started · placeholder', icon: 'ic_boot', status: 'tbd', unlock: 'flag:fieldWon', hint: 'Reached after the opening battle.',
     body: ['A horse is tied by the last cottage in the village. Buy it, ride it (faster than walking), and change its coat (Bay, Black, Grey). When you are on foot it follows you.'],
-    tbd: ['Horse breeds, prices and customisation options.', 'Battle while riding horses.', 'Jousting and tourneys.'],
+    tbd: ['Horse breeds, prices and customisation options.'],
     placeholderNote: 'The horse, its price and coats are build placeholders.',
   }),
   L('lands', 'land_first', {
@@ -322,14 +322,48 @@ const r4: Entry[] = [
   }),
   L('stats', 'sys_crime', {
     name: 'Stealing & Pickpocketing', sub: 'Odds of being caught · placeholder', icon: 'ic_pickpocket', status: 'tbd', unlock: 'flag:fieldWon', hint: 'Reached after the opening battle.',
-    body: ['Every attempt shows its % chance to be caught. Pickpocketing and Sneak lower the odds and grow each time you succeed. Each earlier catch, and a watchful target such as a guard, raise them.', 'Caught: -6 standing with the village’s house, a 10-coin fine at the gate, and the merchant won’t trade until it is paid. Refusing the fine costs more standing. Prison comes later (build step 6).'],
-    tbd: ['Real odds and penalties.', 'Prison, escape and the slavery systems (step 6).'],
+    body: ['Every attempt shows its % chance to be caught. Pickpocketing and Sneak lower the odds and grow each time you succeed. Each earlier catch, and a watchful target such as a guard, raise them.', 'Caught: -6 standing with the village’s house, a 10-coin fine at the gate, and the merchant won’t trade until it is paid. Refusing the fine, or getting caught again while distrusted (or a third time), lands you in the cells.'],
+    tbd: ['Real odds and penalties.'],
     placeholderNote: 'The odds formula and penalties are build placeholders.',
   }),
 ];
 
+// ---------- ROUND 5: time, seasons, prison, captivity, mounted combat (build placeholders) ----------
+const r5: Entry[] = [
+  L('seasons', 'sys_time', {
+    name: 'Day, Night & Seasons', sub: 'The clock of the world · placeholder lengths', icon: 'ic_summer', status: 'tbd', unlock: 'flag:fieldWon', hint: 'Reached after the opening battle.',
+    body: ['Time passes in the open world. Dawn and dusk warm the light, nights turn blue and the lanterns, windows and campfires glow brighter.', 'Seasons turn in the order of the script: Spring (rain and mud), Summer (tourneys), Autumn (falling leaves, harvest) and Winter (snow and frost). The frozen north always has snow.', 'Picking a lock or sawing a chain is easier at night.'],
+    tbd: ['Real day and season lengths (placeholder: a day is 8 real minutes, a season is 2 days).', 'How seasons change travel, dress and each homeland.'],
+    placeholderNote: 'Day length, season length and their effects are build placeholders.',
+  }),
+  L('stats', 'sys_prison', {
+    name: 'Prison & Escape', sub: 'Crime list · Start system · placeholder', icon: 'ic_captors', status: 'tbd', unlock: 'flag:fieldWon', hint: 'Reached after the opening battle.',
+    body: ['Refuse a fine, or get caught again while distrusted, and the guards drag you to the cells.', 'Ways out: serve the sentence on the cot (fine cleared, +2 standing), pay double the fine, bribe the jailer (odds rise with standing), or pick the lock with a nail hidden in the wall (Sneak and Dex help, nights help). A failed attempt adds a day.', 'Escaping leaves you wanted: the fine doubles and the gate guard knows your face.'],
+    tbd: ['Sentence lengths, odds and prices.', 'Prisons in other lands, and trial by combat (scheduled, not on the spot).'],
+    placeholderNote: 'The cell, the jailer and every number are build placeholders.',
+  }),
+  L('stats', 'sys_slavery', {
+    name: 'Captivity & Captives', sub: 'Crime list · Start system · placeholder', icon: 'ic_captors', status: 'tbd', unlock: 'flag:fieldWon', hint: 'Reached after the opening battle.',
+    body: ['Lose on the road and bandits may take you instead of your purse: you wake in chains at their camp and are made to work. Work (and find a flint), saw the chain (better at night), buy your freedom, or wait until they grow careless.', 'The Girl is never captured or harmed: she hides and finds you once you are free.', 'Beat bandits on the road and you may bind one as a captive. At the gate, hand them over for justice (+3 standing) or sell them to a labour camp (more coin, −3 standing).'],
+    tbd: ['The full rules for enslavement in each land.', '“Enslave civilians” from the crime list is not built yet: it needs Jacob’s rules.'],
+    placeholderNote: 'Captivity, captives and their numbers are build placeholders.',
+  }),
+  L('stats', 'sys_mounted', {
+    name: 'Fighting on Horseback', sub: 'Horses & honour · placeholder numbers', icon: 'ic_boot', status: 'tbd', unlock: 'flag:fieldWon', hint: 'Reached after the opening battle.',
+    body: ['Ride into a road battle and you fight in the saddle: +2 attack, +2 speed, and a Charge command (1.8× damage, may trample and stun, needs 3 turns to wheel round).'],
+    tbd: ['Real mounted numbers, unhorsing, and horse injuries.'],
+    placeholderNote: 'Mounted bonuses and the Charge are build placeholders.',
+  }),
+  L('stats', 'sys_tourney', {
+    name: 'Jousting & Tourneys', sub: 'Summer · placeholder rules', icon: 'ic_summer', status: 'tbd', unlock: 'flag:fieldWon', hint: 'Reached after the opening battle.',
+    body: ['In summer a herald stands on the road. Pay the entry fee and ride three passes down the tilt against a knight of another house. Strike as the marker crosses the gold: centre hits score 3 and may unhorse, edge hits score 1. Dex steadies your aim.', 'Win: 40 coin and +5 standing with your own house.'],
+    tbd: ['Tourney rules, dates, rivals and rewards.', 'Melee and archery events.', 'Trial by combat (scheduled, not on the spot).'],
+    placeholderNote: 'The herald, the rival, the fee, scoring and prize are build placeholders.',
+  }),
+];
+
 export const ENTRIES: Entry[] = [
-  ...houseEntries, houseGeneral, ...r4.filter((e) => e.section === 'houses'), ...landEntries, ...bestiary, ...weaponEntries, ...statEntries, ...starEntries, ...seasonEntries, ...people, ...r4.filter((e) => e.section !== 'houses'),
+  ...houseEntries, houseGeneral, ...r4.filter((e) => e.section === 'houses'), ...landEntries, ...bestiary, ...weaponEntries, ...statEntries, ...starEntries, ...seasonEntries, ...people, ...r4.filter((e) => e.section !== 'houses'), ...r5,
 ];
 
 export const entriesOf = (s: SectionId) => ENTRIES.filter((e) => e.section === s);

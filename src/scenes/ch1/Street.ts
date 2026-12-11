@@ -46,7 +46,8 @@ export class StreetScene extends RoomScene {
     this.add.image(0, 90, 'street_ground').setOrigin(0).setDepth(-150);
 
     // main plane
-    this.add.image(8, 94, 'house').setOrigin(0, 1).setDepth(94);
+    this.add.image(8, 94, 'house_angled').setOrigin(0, 1).setDepth(94);
+    this.depthScale = { y0: 92, y1: 136, s0: 0.92, s1: 1.06 };
     this.add.image(132, 96, 'fence').setOrigin(0, 1).setDepth(95);
     this.add.image(180, 96, 'fence').setOrigin(0, 1).setDepth(95);
     this.add.image(118, 112, 'mailbox').setOrigin(0.5, 1).setDepth(112);

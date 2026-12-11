@@ -18,8 +18,9 @@ import {
   Coin, ITEMS, addItem, bump, catchChance, deed, describeChange, equip, has, itemById, recall, remember, sellPrice, standingLabel, world,
 } from '../../systems/world';
 import { weaponBlock, WEAPONS } from '../../systems/progress';
+import { Sky, advance, clock } from '../../systems/time';
 
-type At = 'road' | 'village' | 'wild';
+type At = 'road' | 'village' | 'wild' | 'tourney';
 
 /**
  * The first homeland (build order Step 5, "one homeland in depth"): a village, the road and
@@ -35,6 +36,9 @@ export class HomelandScene extends RoomScene {
   private villager?: Phaser.GameObjects.Sprite;
   private horse?: Phaser.GameObjects.Sprite;
   private horsePhase = 0;
+  private sky!: Sky;
+  private sunGlow?: Phaser.GameObjects.Image;
+  private clockTxt?: Phaser.GameObjects.Text;
 
   constructor() {
     super('Homeland');
@@ -61,17 +65,20 @@ export class HomelandScene extends RoomScene {
     // parallax backdrop, blurred by distance
     parallax(this.add.image(0, 0, 'hl_sky').setOrigin(0).setDepth(-300), 0, 0, 0, cam);
     const sun = light(this, 0, 0, 1.6, b.sun, 0.7);
+    this.sunGlow = sun;
     parallax(sun.setDepth(-290), 0.04, 230, 34, cam);
     soften(parallax(this.add.image(0, 0, 'hl_far').setOrigin(0).setDepth(-280), 0.12, -20, 0, cam), 1.6);
     soften(parallax(this.add.image(0, 0, 'hl_mid').setOrigin(0).setDepth(-270), 0.35, -40, 30, cam), 0.8);
     this.add.image(0, 90, 'hl_ground').setOrigin(0).setDepth(-200);
 
     // ---- village (x 0-470) ----
-    const cottage = (x: number, v: number) => { this.add.image(x, 102, `hl_cottage${v}`).setOrigin(0.5, 1).setDepth(102); this.wall(x - 24, 92, 48, 10); light(this, x - 14, 82, 0.18, 0xffc060, 0.5, 0.1); light(this, x + 16, 82, 0.18, 0xffc060, 0.5, 0.1); };
+    this.sky = new Sky(this, HW, 180, !!b.snow);
+    const L = (g: Phaser.GameObjects.Image) => this.sky.addLight(g);
+    const cottage = (x: number, v: number) => { this.add.image(x, 102, `hl_cottage${v}`).setOrigin(0.5, 1).setDepth(102); this.wall(x - 24, 92, 48, 10); L(light(this, x - 14, 82, 0.18, 0xffc060, 0.5, 0.1)); L(light(this, x + 16, 82, 0.18, 0xffc060, 0.5, 0.1)); };
     cottage(50, 0); cottage(130, 1); cottage(320, 0); cottage(410, 1);
     this.add.image(220, 104, 'hl_stall').setOrigin(0.5, 1).setDepth(104); this.wall(198, 96, 44, 8);
     this.add.image(268, 120, 'hl_well').setOrigin(0.5, 1).setDepth(120); this.wall(258, 114, 20, 6);
-    for (const x of [90, 180, 365, 455]) { this.add.image(x, 106, 'hl_lantern').setOrigin(0.5, 1).setDepth(106); light(this, x, 74, 0.35, 0xffb050, 0.55, 0.15); }
+    for (const x of [90, 180, 365, 455]) { this.add.image(x, 106, 'hl_lantern').setOrigin(0.5, 1).setDepth(106); L(light(this, x, 74, 0.35, 0xffb050, 0.55, 0.15)); L(light(this, x, 104, 0.6, 0xffa040, 0.3)); }
     this.add.image(486, 110, 'hl_sign').setOrigin(0.5, 1).setDepth(110);
     // ---- road (470-860) and wilderness (860+) ----
     const trees = [520, 590, 760, 880, 930, 975, 1010, 1060, 1100, 1190, 1225];
@@ -82,7 +89,7 @@ export class HomelandScene extends RoomScene {
     this.add.image(668, 118, 'hl_cart').setOrigin(0.5, 1).setDepth(118).setAngle(this.helpedCart() ? 0 : 8); this.wall(650, 112, 36, 6);
     this.add.image(1168, 104, 'hl_tent').setOrigin(0.5, 1).setDepth(104); this.wall(1146, 96, 46, 8);
     this.add.image(1140, 116, 'hl_fire').setOrigin(0.5, 1).setDepth(116);
-    light(this, 1140, 108, 0.5, 0xff8030, 0.7, 0.3);
+    L(light(this, 1140, 108, 0.5, 0xff8030, 0.7, 0.3)); L(light(this, 1140, 118, 1.1, 0xff7020, 0.35));
 
     // foreground, out of focus
     [40, 620, 1000, 1500].forEach((x) => soften(parallax(this.add.image(0, 0, 'hl_tree').setOrigin(0.5, 1).setScale(2.2).setDepth(9500).setTint(0x4a5060).setAlpha(0.85), 1.3, x, 196, cam), 2.5));
@@ -105,8 +112,14 @@ export class HomelandScene extends RoomScene {
     this.tweens.add({ targets: this.villager, x: 250, duration: 5200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', onYoyo: () => this.villager!.setFlipX(true), onRepeat: () => this.villager!.setFlipX(false) });
     this.villager.play('npc_villager_side');
     npc('npc_traveller', 694, 122, 'side', true);
+    // Round 5: the summer tourney. A herald and a banner on the road, in summer only.
+    if (clock().season === 'Summer') {
+      this.add.rectangle(584, 92, 2, 26, 0x3a2a1c).setOrigin(0.5, 1).setDepth(92);
+      this.add.rectangle(585, 68, 14, 10, Phaser.Display.Color.HexStringToColor(h.main).color).setOrigin(0, 0).setDepth(92);
+      npc('npc_guard', 596, 118, 'down');
+    }
 
-    const start = this.at === 'road' ? { x: 1215, y: 126 } : this.at === 'wild' ? { x: 1110, y: 130 } : { x: 340, y: 138 };
+    const start = this.at === 'tourney' ? { x: 600, y: 132 } : this.at === 'road' ? { x: 1215, y: 126 } : this.at === 'wild' ? { x: 1110, y: 130 } : { x: 340, y: 138 };
     this.setupPlayer(start.x, start.y, 'hero', this.at === 'village' ? 'down' : 'left');
     if (world().companion) {
       this.girl = this.add.sprite(start.x + 14, start.y - 2, 'npc_girl', FRAME.side).setOrigin(0.5, 1).setFlipX(true);
@@ -116,7 +129,9 @@ export class HomelandScene extends RoomScene {
     // ---- the horse (step 6, started; placeholder) ----
     const hs = this.horseState();
     this.horse = this.add.sprite(hs.owned ? start.x - 16 : 388, hs.owned ? start.y : 112, 'horse', hs.coat * 2).setOrigin(0.5, 1).setScale(1.15).setDepth(hs.owned ? start.y : 112).setFlipX(false);
-    this.horseThing = { x: 388, y: 118, r: 20, hintY: 84, use: () => this.horseTalk() };
+    this.horseThing = { x: 388, y: 118, r: 20, hintY: 84, use: () => this.horseTalk(),
+      // while riding, anything else in reach (the camp, people) takes priority over dismounting
+      enabled: () => !this.horseState().riding || !this.things.some((t) => t !== this.horseThing && (t.enabled?.() ?? true) && Phaser.Math.Distance.Between(t.x, t.y, this.player.x, this.player.y) < t.r) };
     this.things.push(this.horseThing);
 
     // ---- interactions ----
@@ -124,17 +139,20 @@ export class HomelandScene extends RoomScene {
     this.things.push({ x: 244, y: 108, r: 9, hintY: 86, use: () => this.stealStall() });
     this.things.push({ x: 290, y: 126, r: 14, hintY: 92, use: () => this.elder() });
     this.things.push({ x: 470, y: 120, r: 14, hintY: 86, use: () => this.guard() });
-    this.things.push({ x: 0, y: 0, r: 14, hintY: 0, use: () => this.villagerTalk() });
+    this.villagerThing = { x: 0, y: 0, r: 14, hintY: 0, use: () => this.villagerTalk() };
+    this.things.push(this.villagerThing);
     this.things.push({ x: 694, y: 126, r: 16, hintY: 92, use: () => this.traveller() });
     this.things.push({ x: 1140, y: 122, r: 18, hintY: 96, use: () => this.camp() });
+    this.things.push({ x: 596, y: 122, r: 14, hintY: 88, enabled: () => clock().season === 'Summer', use: () => this.herald() });
     this.things.push({ x: 486, y: 114, r: 12, hintY: 86, use: () => this.say([`A sign: "Village (name TBD)." Below it, the sigil of ${h.name}.`, `This is a placeholder village in the ${b.label}, the homeland biome of your house.`]) });
     if (this.girl) this.things.push({ x: 0, y: 0, r: 12, hintY: 0, use: () => this.girlTalk() });
 
     // HUD
     this.coinTxt = this.ui.add.text(940, 14, '', { fontFamily: 'Pixelify Sans, monospace', fontSize: '18px', color: '#e9cc7a', stroke: '#120d18', strokeThickness: 4 }).setOrigin(1, 0).setDepth(7);
-    this.events.once('shutdown', () => this.coinTxt?.destroy());
-    this.events.on('pause', () => this.coinTxt?.setVisible(false));
-    this.events.on('resume', () => { this.coinTxt?.setVisible(true); this.refreshHud(); });
+    this.clockTxt = this.ui.add.text(940, 38, '', { fontFamily: 'Pixelify Sans, monospace', fontSize: '14px', color: '#c8d4e8', stroke: '#120d18', strokeThickness: 4 }).setOrigin(1, 0).setDepth(7);
+    this.events.once('shutdown', () => { this.coinTxt?.destroy(); this.clockTxt?.destroy(); });
+    this.events.on('pause', () => { this.coinTxt?.setVisible(false); this.clockTxt?.setVisible(false); });
+    this.events.on('resume', () => { this.coinTxt?.setVisible(true); this.clockTxt?.setVisible(true); this.refreshHud(); });
     this.refreshHud();
 
     this.time.delayedCall(900, () => {
@@ -213,12 +231,18 @@ export class HomelandScene extends RoomScene {
   private async guard() {
     const w = world();
     const own = this.house;
+    if (recall('captives') > 0) {
+      const c = await this.ui.choose(`You bring a bound bandit to the gate. (Captives: ${recall('captives')})`, ['Hand over for justice (+3 standing, 5 bounty)', 'Sell to the labour camp (20, but the house frowns: −3)', 'Not now'], 'Gate Guard');
+      if (c === 0) { remember('captives', recall('captives') - 1); Coin.add(5); this.change(own, 3, 'justice'); await this.say('“The magistrate will see them hanged or freed. Not your worry now.”', 'Gate Guard'); }
+      if (c === 1) { remember('captives', recall('captives') - 1); Coin.add(20); this.change(own, -3, 'soldCaptive'); await this.say('The guard counts out the coin without meeting your eye. (Enslaving enemies: placeholder rules, TBD.)', 'Gate Guard'); }
+      if (c !== 2) return;
+    }
     if (w.fine > 0) {
-      const c = await this.ui.choose(`You owe a fine of ${w.fine} ${Coin.name} for theft.`, [`Pay ${w.fine}`, 'Refuse'], 'Gate Guard');
+      const c = await this.ui.choose(recall('escaped') ? `“You! The one who broke out of the cells.” The fine is now ${w.fine} ${Coin.name}.` : `You owe a fine of ${w.fine} ${Coin.name} for theft.`, [`Pay ${w.fine}`, 'Refuse'], 'Gate Guard');
       if (c === 0) {
-        if (Coin.spend(w.fine)) { w.fine = 0; remember('banned', 0); Sfx.confirm(); this.refreshHud(); await this.say('Paid in full. Keep your hands to yourself.', 'Gate Guard'); }
+        if (Coin.spend(w.fine)) { w.fine = 0; remember('banned', 0); remember('escaped', 0); Sfx.confirm(); this.refreshHud(); await this.say('Paid in full. Keep your hands to yourself.', 'Gate Guard'); }
         else { Sfx.deny(); await this.say('You haven\'t got it. Come back when you do.', 'Gate Guard'); }
-      } else { this.change(own, -4); await this.say('Then you are no friend of this house.', 'Gate Guard'); }
+      } else { this.change(own, -4); await this.say('Then you are no friend of this house. Guards! Take them to the cells.', 'Gate Guard'); return this.arrest(); }
       return;
     }
     const s = w.standing[own];
@@ -230,7 +254,7 @@ export class HomelandScene extends RoomScene {
       Known: '“Good day. Mind the road east.”',
       Unknown: '“Keep moving, stranger.”',
       Distrusted: '“I have my eye on you, thief.”',
-      Hated: '“You\'re not welcome here. One more step out of line and it\'s the cells.” (Prison is a later system.)',
+      Hated: '“You\'re not welcome here. One more step out of line and it\'s the cells.”',
     }[label];
     if (bump('guardTalks') > 1 || label !== 'Unknown') this.player.anims.stop();
     await this.say([line, `(Standing with ${houseById(own).name}: ${label}, ${s})`], 'Gate Guard');
@@ -274,6 +298,21 @@ export class HomelandScene extends RoomScene {
     await this.say([text, `Caught! A fine of 10 ${Coin.name} is owed at the gate.`]);
     this.change(this.house, -6, 'thief');
     this.refreshHud();
+    // caught again while already distrusted, or a third time: straight to the cells
+    if (w.standing[this.house] <= -5 || (recall('caught') ?? 0) >= 3) {
+      await this.say('“That\'s the last time.” Guards seize you by both arms.', 'Gate Guard');
+      return this.arrest();
+    }
+  }
+
+  /** Prison (round 5): getting caught can end in a cell, with ways out. */
+  private async arrest() {
+    Sfx.deny();
+    this.cameras.main.fadeOut(600, 0, 0, 0);
+    await this.wait(650);
+    Save.data.checkpoint = 'ch3_homeland';
+    Save.write();
+    this.scene.start('Prison', { mode: 'cell' });
   }
 
   private async stealStall() {
@@ -350,9 +389,19 @@ export class HomelandScene extends RoomScene {
   }
 
   private async camp() {
-    const c = await this.ui.choose(recall('roadWins') ? 'More bandits have drifted back to the camp.' : 'A bandit camp. Two of them sit by the fire.', ['Fight (bandits: placeholder foes)', 'Leave'], undefined);
+    const c = await this.ui.choose(recall('roadWins') ? 'More bandits have drifted back to the camp.' : 'A bandit camp. Two of them sit by the fire.', [this.horseState().riding ? 'Charge in on horseback' : 'Fight (bandits: placeholder foes)', 'Leave'], undefined);
     if (c !== 0) return;
     this.goto('Battle', { kind: 'road' });
+  }
+
+  private async herald() {
+    const hs = this.horseState();
+    const c = await this.ui.choose('“Hear ye! The summer tourney rides today. Knights of every house may enter.”', [`Enter the joust (10 ${Coin.name}${hs.owned ? '' : ', needs a horse'})`, 'Leave'], 'Herald');
+    if (c !== 0) return;
+    if (!hs.owned) { Sfx.deny(); return this.say('“No horse, no joust. There is one for sale in the village.”', 'Herald'); }
+    if (!Coin.spend(10)) { Sfx.deny(); return this.say(`“The entry fee is 10 ${Coin.name}.”`, 'Herald'); }
+    this.refreshHud();
+    this.goto('Joust');
   }
 
   private async girlTalk() {
@@ -414,12 +463,18 @@ export class HomelandScene extends RoomScene {
   }
 
   private horseThing?: Interactable;
+  private villagerThing?: Interactable;
 
   update(t: number, dt: number) {
     const ox = this.player.x, oy = this.player.y;
     super.update(t, dt);
+    if (!this.busy && !this.ui.talking) advance(dt);
+    this.sky.update();
+    const ck = clock();
+    this.clockTxt?.setText(ck.label);
+    this.sunGlow?.setAlpha(0.7 * ck.daylight);
     this.updateHorse(dt, Math.hypot(this.player.x - ox, this.player.y - oy) > 0.05);
-    if (this.villager) { const v = this.things[4]; v.x = this.villager.x; v.y = this.villager.y + 4; v.hintY = this.villager.y - 30; }
+    if (this.villager && this.villagerThing) { const v = this.villagerThing; v.x = this.villager.x; v.y = this.villager.y + 4; v.hintY = this.villager.y - 30; }
     if (this.girl) {
       const g = this.things[this.things.length - 1];
       g.x = this.girl.x; g.y = this.girl.y + 3; g.hintY = this.girl.y - 26;

@@ -44,6 +44,8 @@ export abstract class RoomScene extends Phaser.Scene {
   /** Optional elliptical floor (the hole in Chapter 2). */
   floor?: { cx: number; cy: number; rx: number; ry: number };
   movedDistance = 0;
+  /** Round 5 angled views: the player shrinks a little as they walk away from the camera. */
+  depthScale?: { y0: number; y1: number; s0: number; s1: number };
 
   get ui() {
     return UIScene.get(this);
@@ -118,6 +120,7 @@ export abstract class RoomScene extends Phaser.Scene {
   }
 
   update(_t: number, dtMs: number) {
+    if (this.depthScale && this.player) { const d = this.depthScale; const k = Phaser.Math.Clamp((this.player.y - d.y0) / (d.y1 - d.y0), 0, 1); this.player.setScale(d.s0 + (d.s1 - d.s0) * k); }
     const dt = Math.min(dtMs, 50) / 1000;
     this.playerShadow.setPosition(this.player.x, this.player.y - 1).setDepth(this.player.y - 0.5);
     this.player.setDepth(this.player.y);

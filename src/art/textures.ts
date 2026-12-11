@@ -301,6 +301,8 @@ export function makeTextures(scene: Phaser.Scene) {
         const w = 30 + Math.floor(r() * 20), h = 22 + Math.floor(r() * 14);
         const c = ['#c8a888', '#a8b0c0', '#d0c0a0', '#b89888'][Math.floor(r() * 4)];
         p.rect(x, 70 - h, w, h, c);
+        p.ctx.fillStyle = shade(c, -0.22);
+        p.ctx.beginPath(); p.ctx.moveTo(x + w, 70 - h); p.ctx.lineTo(x + w + 6, 70 - h - 3); p.ctx.lineTo(x + w + 6, 67); p.ctx.lineTo(x + w, 70); p.ctx.fill();
         p.ctx.fillStyle = shade(c, -0.35);
         p.ctx.beginPath(); p.ctx.moveTo(x - 3, 70 - h); p.ctx.lineTo(x + w / 2, 70 - h - 12); p.ctx.lineTo(x + w + 3, 70 - h); p.ctx.fill();
         for (let wx = x + 5; wx < x + w - 6; wx += 10) p.rect(wx, 70 - h + 6, 4, 5, '#5a6a80');
@@ -315,20 +317,26 @@ export function makeTextures(scene: Phaser.Scene) {
     }
   });
   paint(scene, 'street_ground', 760, 90, (p) => {
-    // grass y 0..20, sidewalk 20..46, curb 46..49, road 49..90
-    p.rect(0, 0, 760, 20, '#6a9a4a');
+    // Round 5: angled (oblique 3/4) street. Lines that run "into" the screen lean right,
+    // so the street reads as a plane seen from above at an angle, HD-2D style.
+    // grass y 0..20, sidewalk 20..46, curb 46..50, road 50..90
     const r = rng(9);
+    p.grad(0, 0, 760, 20, [[0, '#5e8e44'], [1, '#6e9e4e']]);
     for (let i = 0; i < 700; i++) p.px(r() * 760, r() * 20, r() > 0.5 ? '#7aaa52' : '#5a8a40');
-    p.rect(0, 20, 760, 26, '#c8c0b0');
-    for (let x = 0; x < 760; x += 16) p.rect(x, 20, 1, 26, '#a8a090');
-    p.rect(0, 33, 760, 1, '#b4ac9c');
-    p.rect(0, 46, 760, 3, '#e0dace'); p.rect(0, 48, 760, 1, '#8a8478');
-    p.rect(0, 49, 760, 41, '#4a4a52');
-    for (let i = 0; i < 400; i++) p.px(r() * 760, 49 + r() * 41, '#55555e');
-    for (let x = 6; x < 760; x += 32) p.rect(x, 70, 16, 2, '#e8d070');
-    // front walk to house door (house door at world x≈96)
-    p.rect(88, 0, 18, 20, '#c8c0b0');
-    for (let y = 0; y < 20; y += 5) p.rect(88, y, 18, 1, '#a8a090');
+    p.grad(0, 20, 760, 26, [[0, '#c0b8a8'], [1, '#d0c8b8']]);
+    const slant = (x: number, y0: number, y1: number, c: string) => { for (let y = y0; y < y1; y++) p.px(x + (y1 - y) * 0.5, y, c); };
+    for (let x = -20; x < 770; x += 18) slant(x, 20, 46, '#a8a090');
+    p.rect(0, 33, 760, 1, '#b0a898');
+    // curb: lit top face, then a shaded front face
+    p.rect(0, 46, 760, 2, '#ece6da'); p.rect(0, 48, 760, 2, '#9a9488'); p.rect(0, 50, 760, 1, '#5a5650');
+    p.grad(0, 51, 760, 39, [[0, '#55555e'], [1, '#3e3e46']]);
+    for (let i = 0; i < 400; i++) p.px(r() * 760, 51 + r() * 39, '#5e5e68');
+    // lane dashes as parallelograms
+    for (let x = 6; x < 760; x += 32) for (let k = 0; k < 3; k++) p.rect(x - k * 1.5, 69 + k, 16, 1, '#e8d070');
+    // far edge of the road: a gutter shadow under the curb
+    p.rect(0, 51, 760, 2, 'rgba(0,0,0,0.25)');
+    // front walk to the house door (house door at world x≈96), angled like the paving
+    for (let y = 0; y < 20; y++) p.rect(86 + (20 - y) * 0.5, y, 18, 1, (y % 5) ? '#c8c0b0' : '#a8a090');
   });
   paint(scene, 'house', 124, 104, (p) => {
     // roof
@@ -353,6 +361,20 @@ export function makeTextures(scene: Phaser.Scene) {
     p.rect(82, 67, 14, 14, '#4a6a8a'); p.rect(82, 85, 14, 16, '#4a6a8a'); p.rect(94, 86, 2, 2, '#e8c87a');
     p.rect(76, 60, 26, 3, '#f2ece0');
     p.circle(89, 56, 2, '#fff0b0');
+  });
+  // Round 5: the house seen at an angle: its right side wall and the roof plane recede up-right.
+  paint(scene, 'house_angled', 150, 116, (p) => {
+    const c = p.ctx;
+    const poly = (pts: number[][], col: string) => { c.fillStyle = col; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) c.lineTo(q[0], q[1]); c.closePath(); c.fill(); };
+    const oy = 12;
+    poly([[62, 2 + oy], [126, 44 + oy], [150, 32 + oy], [86, -10 + oy]], OUT);
+    poly([[62, 5 + oy], [122, 43 + oy], [146, 31 + oy], [86, -7 + oy]], '#74302a');
+    for (let k = 1; k < 7; k++) { c.fillStyle = '#5e2620'; c.fillRect(62 + k * 8.6, 5 + oy + k * 5.4, 24, 1); }
+    poly([[116, 43 + oy], [140, 31 + oy], [140, 92 + oy], [116, 104 + oy]], OUT);
+    poly([[117, 44 + oy], [139, 33 + oy], [139, 91 + oy], [117, 103 + oy]], '#c2b496');
+    for (let y = 50; y < 100; y += 4) { c.fillStyle = '#b0a284'; c.beginPath(); c.moveTo(117, y + oy); c.lineTo(139, y - 11 + oy); c.lineTo(139, y - 10 + oy); c.lineTo(117, y + 1 + oy); c.fill(); }
+    poly([[124, 62 + oy], [134, 57 + oy], [134, 71 + oy], [124, 76 + oy]], '#5a7a98');
+    c.drawImage(scene.textures.get('house').getSourceImage() as CanvasImageSource, 0, oy);
   });
   paint(scene, 'tree', 44, 70, (p) => {
     p.rect(19, 40, 6, 30, OUT); p.rect(20, 40, 4, 30, '#6a4a30'); p.rect(20, 40, 1, 30, '#7a5a3a');

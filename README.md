@@ -72,3 +72,13 @@ Everything here that the scripts leave open is a labelled placeholder and is lis
 - **Round 4 polish**: the Embera sigil's core is now a round, cracked molten orb with a glowing pool at its bottom, like the banner (`shots/live/r4_embera_orb_compare.png`). The hero in the book-fall is 1.6x bigger. Esc in a choice menu picks the Leave/Back option, never a theft option.
 - **Audio (CC0)**: background music "Medieval Theme" by Umplix (OpenGameArt, CC0) plays in the homeland; sword swings, hits, coins and drawing a weapon use the "RPG Sound Pack" by artisticdude (OpenGameArt, CC0), falling back to the synthesized kit until loaded. Pause menu → "Music: On/Off (M)". Licences: `audio-licenses/LICENSES.md`.
 - **Horses (step 6, started)**: a horse tied by the last cottage; buy (40 coin, placeholder), ride (speed 62 → 104), coats Bay/Black/Grey, follows when on foot. Mounted battle, jousting not built. Test: `node scripts/r4h.mjs`.
+
+## Round 5 (build placeholders marked in the codex / CODEX_TBD)
+- **Day, night & seasons** (`src/systems/time.ts`): an in-world clock (HUD line under the coin). Dawn/dusk/night colour wash, lanterns, windows and campfires brighten at night, spring rain, autumn leaves, winter snow and frost (frozen north always snows). Battles take the time and season tint. Day = 8 real minutes, season = 2 days (placeholders).
+- **Angled street view**: the Chapter 1 street is now an oblique 3/4 view: slanted paving and front walk, lit curb top, parallelogram lane dashes, the house shows its side wall and roof plane, town buildings show side faces, and the player scales slightly with depth (`RoomScene.depthScale`).
+- **Prison & escape** (`src/scenes/ch3/Prison.ts`, mode `cell`): refusing a fine, or getting caught while distrusted / a third time, means the cells. Serve the sentence, pay double, bribe the jailer, or pick the lock with a nail from the wall (easier at night). Escaping doubles the fine and the guard remembers.
+- **Captivity** (mode `captive`): losing on the road can mean being taken to a bandit work camp in chains. Work, saw the chain with a flint (easier at night), buy freedom, or wait. The Girl is never captured or harmed. Winning on the road lets you bind a captive bandit: hand over for justice or sell to a labour camp. "Enslave civilians" is not built (needs Jacob's rules).
+- **Fighting on horseback**: ride into a road battle and fight mounted (+2 atk, +2 spd, Charge).
+- **Jousting & tourneys** (`src/scenes/Joust.ts`): in summer a herald on the road runs a three-pass joust with a timing strike.
+- Fix: the horse sprite sheet now has real frames; the villager's interaction point no longer drags the guard's.
+- Tests: `scripts/r5.mjs`, `scripts/r5j.mjs`.

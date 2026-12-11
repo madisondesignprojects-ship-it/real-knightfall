@@ -12,7 +12,8 @@ import { makeNpcs } from '../art/npcs';
 import { grade } from '../fx/hd2d';
 import { UIScene } from '../systems/ui';
 import { gainXp, useStat } from '../systems/progress';
-import { Coin, addItem, bump, itemById, world } from '../systems/world';
+import { Coin, addItem, bump, itemById, recall, remember, world } from '../systems/world';
+import { clock, skyTint, SEASON_TINT } from '../systems/time';
 import { alive, bandits, girlUnit, heroUnit, hurt, skillOf, strike, type Hit, type Unit } from '../systems/battle';
 
 type Kind = 'field' | 'road';
@@ -30,6 +31,10 @@ export class BattleScene extends Phaser.Scene {
   private pending: Pending | null = null;
   private menuLabels: string[] = [];
   private turnTxt!: Phaser.GameObjects.Text;
+  /** Round 5: fighting on horseback (road battles, when you ride in). */
+  private mounted = false;
+  private steed?: Phaser.GameObjects.Sprite;
+  private chargeCd = 0;
 
   constructor() {
     super('Battle');
@@ -40,6 +45,10 @@ export class BattleScene extends Phaser.Scene {
     this.spr.clear();
     this.bars.clear();
     this.pending = null;
+    const h = world().horse;
+    this.mounted = this.kind === 'road' && !!h?.owned && !!h?.riding;
+    this.chargeCd = 0;
+    this.steed = undefined;
   }
 
   create() {
@@ -66,6 +75,7 @@ export class BattleScene extends Phaser.Scene {
 
     // units
     const party: Unit[] = [heroUnit(hero.house, hero.name)];
+    if (this.mounted) { party[0].atk += 2; party[0].spd += 2; }
     if (this.kind === 'road' && world().companion) party.push(girlUnit());
     this.units = [...party, ...bandits(this.kind)];
     const place = (u: Unit, i: number) => {
@@ -74,8 +84,12 @@ export class BattleScene extends Phaser.Scene {
       const y = 400 + (i % 2) * 22;
       this.add.image(x, y + 1, 'shadow').setScale(4, 3).setAlpha(0.6);
       const s = this.add.sprite(x, y, u.tex, FRAME.side).setOrigin(0.5, 1).setScale(u.id === 'girl' ? 4 : 5).setFlipX(foe);
-      this.spr.set(u, s);
-      
+ this.spr.set(u, s);
+      if (u.id === 'hero' && this.mounted) {
+        const coat = world().horse!.coat;
+        this.steed = this.add.sprite(x, y, 'horse', coat * 2).setOrigin(0.5, 1).setScale(5);
+        s.setY(y - 62).setDepth(1);
+      }
     };
     party.forEach(place);
     this.units.filter((u) => u.side === 'foe').forEach(place);
@@ -85,6 +99,13 @@ export class BattleScene extends Phaser.Scene {
       g.setName('captive');
       this.add.rectangle(820, 380, 38, 5, 0x6a4a2a);
     }
+
+    // Round 5: time of day and season colour the field
+    const ck = clock();
+    this.add.rectangle(0, 0, GAME_W, GAME_H, skyTint(Math.max(0.35, ck.daylight), ck.hour), 1).setOrigin(0).setBlendMode(Phaser.BlendModes.MULTIPLY);
+    this.add.rectangle(0, 300, GAME_W, GAME_H - 300, SEASON_TINT[ck.season], 1).setOrigin(0).setBlendMode(Phaser.BlendModes.MULTIPLY);
+    if (ck.season === 'Winter' || b.snow) this.add.particles(0, 0, 'mote', { x: { min: 0, max: GAME_W }, y: -10, lifespan: 6000, speedY: { min: 40, max: 80 }, speedX: { min: -15, max: 10 }, scale: { min: 1, max: 2.5 }, frequency: 40 });
+    if (ck.season === 'Autumn') this.add.particles(0, 0, 'mote', { x: { min: 0, max: GAME_W }, y: -10, lifespan: 7000, speedY: { min: 30, max: 60 }, speedX: { min: -30, max: 30 }, scale: { min: 2, max: 3 }, rotate: { min: 0, max: 360 }, frequency: 160, tint: [0xd86a2a, 0xe8a03a] });
 
     // HUD
     const pg = this.add.graphics();
@@ -120,7 +141,7 @@ export class BattleScene extends Phaser.Scene {
     await this.wait(500);
     await this.say(this.kind === 'field'
       ? 'You wake in a field, bound, as two bandits argue over a cart. A little girl is tied beside it. Your bonds give. Fight!'
-      : 'Bandits block the road!');
+      : this.mounted ? 'Bandits block the road! You meet them in the saddle. (Mounted: +2 attack, +2 speed, Charge.)' : 'Bandits block the road!');
     let round = 1;
     for (;;) {
       const order = this.units.filter(alive).sort((a, b) => b.spd - a.spd);
@@ -164,6 +185,8 @@ export class BattleScene extends Phaser.Scene {
     for (;;) {
       const items = Object.entries(world().inv).filter(([id, n]) => n > 0 && itemById(id).kind === 'consumable');
       const opts = ['Attack', u.cd > 0 ? `${sk.name} (${u.cd})` : sk.name, 'Defend', `Item${items.length ? '' : ' (none)'}`];
+      if (this.mounted) opts.push(this.chargeCd > 0 ? `Charge (${this.chargeCd})` : 'Charge');
+      if (this.chargeCd > 0) this.chargeCd--;
       await this.say(`${u.name}: choose a command.`, 0);
       const c = await this.menu(opts, false);
       if (c === 0) {
@@ -191,6 +214,17 @@ export class BattleScene extends Phaser.Scene {
         else if (house === 'walton') this.report(u, strike(u, t, 1.3, { pierce: true, sure: true }), sk.name);
         else if (house === 'embera') { this.report(u, strike(u, t, 2.0), sk.name); hurt(u, 3); this.pop(u, '3', '#e05050'); }
         else if (house === 'mithius') { const h = strike(u, t, 0.6, { pierce: true }); this.report(u, h, sk.name); h.target.st.weak = 3; await this.say(`${h.target.name} is weakened by the curse.`, 600); }
+        return this.afterHits();
+      }
+      if (c === 4) {
+        if (this.chargeCd > 0) { Sfx.deny(); this.chargeCd++; await this.say(`The horse needs to wheel round first (${this.chargeCd - 1} more).`, 900); this.chargeCd--; continue; }
+        const t = await this.target(this.foes());
+        if (!t) continue;
+        this.chargeCd = 3;
+        await this.lunge(u, t, 0.85);
+        const h = strike(u, t, 1.8);
+        this.report(u, h, 'charges down');
+        if (!h.miss && Math.random() < 0.45) { h.target.st.stun = 1; await this.say(`${h.target.name} is trampled and stunned!`, 600); }
         return this.afterHits();
       }
       if (c === 2) { u.st.guard = true; Sfx.thud(); await this.say(`${u.name} raises a guard.`, 700); return; }
@@ -286,6 +320,13 @@ export class BattleScene extends Phaser.Scene {
         await this.say('You fall, but the book is not finished with you. The page turns back.', 1800);
         this.scene.restart({ kind: 'field' });
       } else {
+        // Round 5: sometimes the bandits take you instead of your purse (becoming enslaved)
+        if (Math.random() < 0.4 || recall('forceCapture')) {
+          remember('forceCapture', 0);
+          await this.say('You fall. Rough hands drag you away in chains…', 2000);
+          this.scene.start('Prison', { mode: 'captive' });
+          return;
+        }
         const lost = Math.floor(world().coin / 2);
         Coin.add(-lost);
         await this.say(`You wake back in the village. The bandits took ${lost} ${Coin.name}.`, 2000);
@@ -321,6 +362,10 @@ export class BattleScene extends Phaser.Scene {
       this.scene.start('Homeland', { at: 'road' });
     } else {
       bump('roadWins');
+      // Round 5, crime list: "enslave enemies". You may bind a beaten bandit and bring them to the gate.
+      await this.say('One bandit is still breathing. Bind them and take them captive?', 0);
+      const c = await this.menu(['Bind the bandit (take captive)', 'Let them crawl away'], false, 1);
+      if (c === 0) { bump('captives'); await this.say('You bind the bandit. The gate guard will decide what happens to them. (Captives: placeholder)', 1600); }
       this.scene.start('Homeland', { at: 'wild' });
     }
   }
@@ -347,9 +392,15 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.add({ targets: t, y: t.y - 40, alpha: 0, duration: 900, onComplete: () => t.destroy() });
   }
 
-  private lunge(a: Unit, t: Unit) {
+  private lunge(a: Unit, t: Unit, reach = 0.55) {
     const s = this.spr.get(a)!, ts = this.spr.get(t)!;
-    const dx = (ts.x - s.x) * 0.55;
+    const dx = (ts.x - s.x) * reach;
+    if (a.id === 'hero' && this.steed) {
+      if (!Recorded.pick(['swing', 'swing2', 'swing3'], 0.5)) Sfx.whoosh();
+      const st = this.steed, coat = world().horse!.coat;
+      st.setFrame(coat * 2 + 1);
+      return new Promise<void>((r) => this.tweens.add({ targets: [s, st], x: `+=${dx}`, duration: 220, yoyo: true, ease: 'Quad.easeIn', onYoyo: () => r(), onComplete: () => st.setFrame(coat * 2) }));
+    }
     if (!Recorded.pick(['swing', 'swing2', 'swing3'], 0.5)) Sfx.whoosh();
     return new Promise<void>((r) => this.tweens.add({ targets: s, x: s.x + dx, duration: 160, yoyo: true, ease: 'Quad.easeIn', onYoyo: () => r() }));
   }

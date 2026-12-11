@@ -46,4 +46,7 @@ export function makeHorse(scene: Phaser.Scene) {
       }
     });
   });
+  // Round 5 fix: register the six frames (before, the whole sheet was drawn as one image)
+  const tex = scene.textures.get('horse');
+  for (let i = 0; i < 6; i++) tex.add(i, 0, i * FW, 0, FW, FH);
 }
