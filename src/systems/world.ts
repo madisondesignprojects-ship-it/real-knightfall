@@ -1,12 +1,12 @@
 import { Save } from '../core/save';
 import { HOUSES, houseById, type HouseId } from '../core/houses';
 import { WEAPONS, progress } from './progress';
+import { CURRENCY, RIVALS, STANDING_LABELS } from '../core/names';
 
 /**
  * Build order Step 5 state: currency, inventory, equipment, six-house standing,
  * NPC memory, the companion and crime. Stored inside the autosave.
- * Every number here is a PLACEHOLDER: the design scripts leave prices, standing
- * numbers, thresholds and odds as TBD (see CODEX_TBD).
+ * Round 6: numbers are set (standing is 0-100, starting at 50; see core/names.ts).
  */
 export interface Item {
   id: string;
@@ -23,7 +23,7 @@ export interface Item {
   weapon?: string;
 }
 
-/** Placeholder goods. Weapons reuse the Step 3 level-gated weapon list. */
+/** Goods. Weapons reuse the Step 3 level-gated weapon list. */
 export const ITEMS: Item[] = [
   { id: 'tonic', name: 'Healing Tonic', kind: 'consumable', price: 8, heal: 18, desc: 'Restores 18 HP in battle.' },
   { id: 'bandage', name: 'Bandage', kind: 'consumable', price: 4, heal: 8, desc: 'Restores 8 HP and stops bleeding.' },
@@ -34,7 +34,7 @@ export const ITEMS: Item[] = [
   { id: 'mace', name: 'Iron Mace', kind: 'weapon', price: 40, atk: 3, weapon: 'mace', desc: 'Lv 4, Brawn 12. +3 attack.' },
   { id: 'quickblade', name: 'Quickblade', kind: 'weapon', price: 45, atk: 3, weapon: 'quickblade', desc: 'Lv 5, Dexterity 14. +3 attack.' },
   { id: 'greatsword', name: 'Greatsword', kind: 'weapon', price: 70, atk: 5, weapon: 'greatsword', desc: 'Lv 6 and the Heavy Star. +5 attack.' },
-  { id: 'trinket', name: 'Bandit Token', kind: 'trinket', price: 0, desc: 'A crude token taken from a bandit. Sells for a little.' },
+  { id: 'trinket', name: 'Red Hand Token', kind: 'trinket', price: 0, desc: 'A crude red-painted token taken from a bandit of the Red Hand. Sells for a little.' },
 ];
 export const itemById = (id: string) => ITEMS.find((i) => i.id === id)!;
 /** Merchants buy at half price (placeholder; the script says prices are mostly fixed with some regional variation). */
@@ -52,23 +52,31 @@ export interface WorldState {
   fine: number;
   /** horses (step 6, started in round 4): owned, coat index, riding now */
   horse?: { owned: boolean; coat: number; riding: boolean };
+  /** standing scale version: 2 = 0-100 (Round 6) */
+  sv?: number;
 }
 
 function fresh(): WorldState {
   const own = Save.data.hero?.house;
-  const standing = Object.fromEntries(HOUSES.map((h) => [h.id, h.id === own ? 10 : 0])) as Record<HouseId, number>;
-  return { coin: 0, inv: { tonic: 1, shortsword: 1 }, weapon: 'shortsword', armor: null, standing, mem: {}, companion: false, fine: 0 };
+  const standing = Object.fromEntries(HOUSES.map((h) => [h.id, 50])) as Record<HouseId, number>;
+  void own;
+  return { coin: 0, inv: { tonic: 1, shortsword: 1 }, weapon: 'shortsword', armor: null, standing, mem: {}, companion: false, fine: 0, sv: 2 };
 }
 
 export function world(): WorldState {
   const d = Save.data as unknown as { w?: WorldState };
   if (!d.w) d.w = fresh();
+  if (d.w.sv !== 2) {
+    // migrate the old -40..+40 standing to the 0-100 scale (50 = where everyone starts)
+    for (const h of HOUSES) d.w.standing[h.id] = Math.max(0, Math.min(100, 50 + Math.round((d.w.standing[h.id] ?? 0) * 0.8)));
+    d.w.sv = 2;
+  }
   return d.w;
 }
 
 export const Coin = {
-  /** Placeholder currency name: the script defines a currency system but not its name. */
-  name: 'coin',
+  /** The realm's silver coin (Round 6 name). */
+  name: CURRENCY.many,
   add(n: number) { world().coin = Math.max(0, world().coin + n); Save.write(); },
   spend(n: number) { const w = world(); if (w.coin < n) return false; w.coin -= n; Save.write(); return true; },
 };
@@ -99,29 +107,39 @@ export function equip(id: string, gate: (weaponId: string) => string | null): st
 export const weaponOf = () => WEAPONS.find((x) => x.id === itemById(world().weapon).weapon) ?? WEAPONS[0];
 
 // ---------- house standing ----------
-/** Standing labels and thresholds are placeholders (TBD in the script). */
+/** 0-100. Labels: Honoured 85+, Trusted 70+, Friendly 58+, Neutral 42+, Distrusted 25+, Hated below. */
 export function standingLabel(v: number) {
-  if (v >= 40) return 'Honoured';
-  if (v >= 15) return 'Trusted';
-  if (v >= 5) return 'Known';
-  if (v > -5) return 'Unknown';
-  if (v > -20) return 'Distrusted';
+  for (const [min, name] of STANDING_LABELS) if (v >= min) return name;
   return 'Hated';
 }
+/** Standing at or below this sends a repeat offender to the cells. */
+export const DISTRUSTED = 41;
 
 export interface StandingChange { house: HouseId; delta: number }
 
 /**
- * A deed changes standing with one house; "help one house and another may hear about it".
- * Which houses hear, and how much, is a PLACEHOLDER rule: every other house shifts by a
- * quarter of the change (rounded toward zero), as word travels.
+ * A deed changes standing with one house. Rival houses react the other way: House Baylor and
+ * House Sisaliss hate each other, so a gain with one is a loss with the other (three quarters).
  */
 export function deed(house: HouseId, delta: number, flag?: string): StandingChange[] {
+  return deeds([[house, delta]], flag);
+}
+/** Several changes at once, e.g. a choice that pleases one house and angers another. */
+export function deeds(list: [HouseId, number][], flag?: string): StandingChange[] {
   const w = world();
-  const out: StandingChange[] = [{ house, delta }];
-  w.standing[house] += delta;
-  const echo = Math.trunc(delta / 4);
-  if (echo) for (const h of HOUSES) if (h.id !== house) { w.standing[h.id] += echo; out.push({ house: h.id, delta: echo }); }
+  const sum = new Map<HouseId, number>();
+  const add = (h: HouseId, d: number) => sum.set(h, (sum.get(h) ?? 0) + d);
+  for (const [h, d] of list) {
+    add(h, d);
+    const r = RIVALS[h];
+    if (r && !list.some(([x]) => x === r)) add(r, -Math.round(d * 0.75));
+  }
+  const out: StandingChange[] = [];
+  for (const [h, d] of sum) {
+    const before = w.standing[h];
+    w.standing[h] = Math.max(0, Math.min(100, before + d));
+    if (w.standing[h] !== before) out.push({ house: h, delta: w.standing[h] - before });
+  }
   if (flag) w.mem[flag] = 1;
   Save.write();
   return out;
@@ -136,8 +154,8 @@ export const bump = (k: string) => { const w = world(); w.mem[k] = (w.mem[k] ?? 
 
 // ---------- crime ----------
 /**
- * Chance to be caught (%). PLACEHOLDER formula: base minus skill, plus a penalty for
- * each earlier catch in this village, clamped to 5-95.
+ * Chance to be caught (%): base minus skill, plus 8 for each earlier catch in this village,
+ * plus 25 if the target is watchful, clamped to 5-95.
  */
 export function catchChance(base: number, skill: number, watched: boolean) {
   const prior = recall('caught') * 8;

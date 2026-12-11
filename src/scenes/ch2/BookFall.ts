@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { Music } from '../../core/audiofiles';
 import { Sfx } from '../../core/audio';
 import { Save } from '../../core/save';
 import { Controls } from '../../core/controls';
@@ -25,6 +26,7 @@ export class BookFallScene extends Phaser.Scene {
   }
 
   create() {
+    Music.stop();
     const hero = Save.data.hero;
     if (!hero) {
       this.scene.start('Creation');
@@ -106,7 +108,7 @@ export class BookFallScene extends Phaser.Scene {
     this.cameras.main.pan(162, 114, 1600, 'Sine.easeInOut');
     this.cameras.main.zoomTo(5, 1600, 'Sine.easeInOut');
     const heroSpr = this.add.sprite(162, 134, 'hero', FRAME.up).setOrigin(0.5, 1).setDepth(142).setScale(1.6, 0).setTintFill(0xffffff); // round 4: a bigger hero
-    const shadow = this.add.image(162, 133, 'shadow').setDepth(139).setAlpha(0);
+    const shadow = this.add.image(162, 133, 'foot_shadow').setDepth(139).setAlpha(0);
     Sfx.chime();
     await this.tween({ targets: heroSpr, scaleY: 1.6, y: 126, duration: 1400, ease: 'Sine.out' });
     ui.flash(0xfff4dc, 650);

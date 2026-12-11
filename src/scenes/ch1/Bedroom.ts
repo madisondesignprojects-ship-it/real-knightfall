@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { Music } from '../../core/audiofiles';
 import { RoomScene } from '../../systems/room';
 import { FRAME } from '../../art/characters';
 import { Sfx } from '../../core/audio';
@@ -28,6 +29,7 @@ export class BedroomScene extends RoomScene {
   }
 
   create() {
+    Music.area('home');
     const morning = this.phase === 'morning';
     this.world = { w: 208, h: 144 };
     this.bounds = new Phaser.Geom.Rectangle(8, 50, 192, 86);

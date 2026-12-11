@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { GIRL } from '../core/names';
 import { Controls } from '../core/controls';
 import { Sfx } from '../core/audio';
 import { COLORS, FONT_TITLE, FONT_UI, GAME_H, GAME_W } from '../core/constants';
@@ -39,7 +40,7 @@ export class BagScene extends Phaser.Scene {
       this.add.text(76, 128 + i * 28, '', { fontFamily: FONT_UI, fontSize: '19px', color: COLORS.paper }).setInteractive({ useHandCursor: true })
         .on('pointerdown', () => { this.idx = i; this.use(); }));
     this.info = this.add.text(76, 128 + Math.max(1, this.ids.length) * 28 + 14, '', { fontFamily: FONT_UI, fontSize: '15px', color: '#b8b0c0', wordWrap: { width: 380 } });
-    this.add.text(76, 440, `Companion: ${w.companion ? 'The Girl (support · name TBD)' : '—'}`, { fontFamily: FONT_UI, fontSize: '16px', color: COLORS.paper });
+    this.add.text(76, 440, `Companion: ${w.companion ? `${GIRL.name} (support)` : '—'}`, { fontFamily: FONT_UI, fontSize: '16px', color: COLORS.paper });
 
     this.add.text(500, 100, 'House standing', { fontFamily: FONT_UI, fontSize: '16px', color: COLORS.dim });
     const own = Save.data.hero?.house;
@@ -48,12 +49,13 @@ export class BagScene extends Phaser.Scene {
       this.add.image(520, y + 16, `sigil_${h.id}`).setDisplaySize(SIGIL_W * 0.7, SIGIL_H * 0.7);
       const v = w.standing[h.id];
       this.add.text(552, y, `${h.name}${h.id === own ? '  (yours)' : ''}`, { fontFamily: FONT_UI, fontSize: '17px', color: COLORS.paper });
-      this.add.text(552, y + 20, `${standingLabel(v)}  ${v > 0 ? '+' : ''}${v}`, { fontFamily: FONT_UI, fontSize: '15px', color: v > 0 ? '#9ad890' : v < 0 ? '#e08a7a' : COLORS.dim });
+      this.add.text(552, y + 20, `${standingLabel(v)}  ${v}/100`, { fontFamily: FONT_UI, fontSize: '15px', color: v >= 58 ? '#9ad890' : v < 42 ? '#e08a7a' : COLORS.dim });
       this.add.rectangle(760, y + 28, 120, 6, 0x2a2232).setOrigin(0, 0.5);
-      const f = Phaser.Math.Clamp((v + 40) / 80, 0, 1);
-      this.add.rectangle(760, y + 28, 120 * f, 6, v >= 0 ? 0x9ad890 : 0xe08a7a).setOrigin(0, 0.5);
+      const f = Phaser.Math.Clamp(v / 100, 0, 1);
+      this.add.rectangle(760, y + 28, 120 * f, 6, Phaser.Display.Color.HexStringToColor(h.main).color).setOrigin(0, 0.5);
+      this.add.rectangle(760 + 60, y + 28, 1, 10, 0xffffff, 0.5);
     });
-    this.add.text(500, 440, 'Standing numbers and labels are placeholders (TBD).', { fontFamily: FONT_UI, fontSize: '13px', color: '#7a7088' });
+    this.add.text(500, 440, '0-100 · everyone starts at 50 · Baylor and Sisaliss are sworn rivals', { fontFamily: FONT_UI, fontSize: '13px', color: '#7a7088' });
     this.add.text(GAME_W / 2, GAME_H - 46, 'Esc / I to close', { fontFamily: FONT_UI, fontSize: '14px', color: '#7a7088' }).setOrigin(0.5);
     this.refresh();
     Controls.clear();

@@ -11,7 +11,7 @@ const base = (o: Partial<Look>): Look => ({ kind: 'adult', body: 'boy', skin: SK
  */
 export function makeNpcs(scene: Phaser.Scene, house: HouseId) {
   const h = houseById(house);
-  makeCharacter(scene, 'npc_girl', base({ kind: 'kid', body: 'girl', hair: 2, hairColor: '#8a5a2a', eyeColor: '#2a5aa8', top: h.main, trim: h.trim, bottom: '#5a4a3a', shoes: '#4a3020', emblem: h.trim }));
+  makeCharacter(scene, 'npc_girl', base({ kind: 'kid', body: 'girl', hair: 2, hairColor: '#c0562a', eyeColor: '#3a7a4a', top: '#4e6a3a', trim: h.trim, bottom: '#5a4a3a', shoes: '#4a3020', emblem: h.trim }));
   makeCharacter(scene, 'npc_elder', base({ hair: 0, hairColor: '#e8e4dc', top: '#5a4a6a', trim: h.trim, bottom: '#3a3448', emblem: h.trim }));
   makeCharacter(scene, 'npc_merchant', base({ body: 'girl', hair: 3, hairColor: '#6a3a1e', top: '#8a6a3a', trim: '#e8d8a8', bottom: '#4a3a2a', apron: true }));
   makeCharacter(scene, 'npc_guard', base({ hair: 4, hairColor: '#2a1a12', top: h.main, trim: '#9aa0a8', bottom: '#4a4a52', shoes: '#2a2a30', emblem: h.trim }));

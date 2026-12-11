@@ -1,3 +1,4 @@
+import { FOES, GIRL } from '../core/names';
 import { houseById, type HouseId } from '../core/houses';
 import { progress } from './progress';
 import { itemById, world } from './world';
@@ -5,7 +6,7 @@ import { itemById, world } from './world';
 /**
  * Build order Step 5: standard on-ground battle. Party tactics in the spirit of the script
  * (roles, battlefield awareness, Luck-driven crits). Every number, skill and foe here is a
- * PLACEHOLDER: the scripts do not define battle numbers, enemies or house skills.
+ * Battle numbers, foes and house skills (set in Round 6; see the codex).
  */
 export type Role = 'Knight' | 'Support' | 'Tank' | 'Striker';
 export interface Status { bleed: number; stun: number; guard: boolean; rally: number; weak: number; covered?: Unit }
@@ -42,18 +43,18 @@ export function heroUnit(house: HouseId, name: string): Unit {
 }
 /** The rescued girl: support role, never a frontline fighter, cannot die. */
 export function girlUnit(): Unit {
-  return { id: 'girl', name: 'The Girl', role: 'Support', side: 'party', tex: 'npc_girl', hp: 16, maxHp: 16, atk: 1, def: 0, spd: 6, crit: 0, st: st(), cd: 0, undying: true };
+  return { id: 'girl', name: GIRL.name, role: 'Support', side: 'party', tex: 'npc_girl', hp: 16, maxHp: 16, atk: 1, def: 0, spd: 6, crit: 0, st: st(), cd: 0, undying: true };
 }
 export function bandits(kind: 'field' | 'road'): Unit[] {
   const k = kind === 'field' ? 1 : 1.1 + Math.min(4, progress().level - 1) * 0.15;
   return [
-    { id: 'brute', name: kind === 'field' ? 'Bandit Brute' : 'Bandit Straggler', role: 'Tank', side: 'foe', tex: 'bandit_brute', hp: Math.round(18 * k), maxHp: Math.round(18 * k), atk: Math.round(3 * k), def: 1, spd: 3, crit: 5, st: st(), cd: 0 },
-    { id: 'cut', name: kind === 'field' ? 'Bandit Cutthroat' : 'Bandit Cutpurse', role: 'Striker', side: 'foe', tex: 'bandit_cut', hp: Math.round(12 * k), maxHp: Math.round(12 * k), atk: Math.round(3 * k), def: 0, spd: 7, crit: 8, st: st(), cd: 0 },
+    { id: 'brute', name: kind === 'field' ? FOES.brute : FOES.roadBrute, role: 'Tank', side: 'foe', tex: 'bandit_brute', hp: Math.round(18 * k), maxHp: Math.round(18 * k), atk: Math.round(3 * k), def: 1, spd: 3, crit: 5, st: st(), cd: 0 },
+    { id: 'cut', name: kind === 'field' ? FOES.cut : FOES.roadCut, role: 'Striker', side: 'foe', tex: 'bandit_cut', hp: Math.round(12 * k), maxHp: Math.round(12 * k), atk: Math.round(3 * k), def: 0, spd: 7, crit: 8, st: st(), cd: 0 },
   ];
 }
 
 export interface Skill { name: string; desc: string; target: 'foe' | 'self'; cd: number }
-/** One house skill each, drawn from the house descriptions. Names and numbers are placeholders. */
+/** One house skill each, drawn from the house descriptions. */
 export const HOUSE_SKILL: Record<HouseId, Skill> = {
   baylor: { name: 'Mighty Blow', desc: 'A two-handed swing: heavy damage, may stun.', target: 'foe', cd: 2 },
   sisaliss: { name: 'Quick Cuts', desc: 'Two fast cuts that cause bleeding.', target: 'foe', cd: 2 },

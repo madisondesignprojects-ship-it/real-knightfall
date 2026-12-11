@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_H, GAME_W } from './core/constants';
+import { RS, installDisplay } from './core/display';
 import './core/controls';
 import { BootScene } from './scenes/Boot';
 import { TitleScene } from './scenes/Title';
@@ -21,24 +22,26 @@ import { HomelandScene } from './scenes/ch3/Homeland';
 import { PrisonScene } from './scenes/ch3/Prison';
 import { JoustScene } from './scenes/Joust';
 import { BagScene } from './scenes/Bag';
+import { SettingsScene } from './scenes/SettingsMenu';
 import { Save } from './core/save';
 import { watchPerformance } from './fx/hd2d';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: GAME_W,
-  height: GAME_H,
+  width: GAME_W * RS,
+  height: GAME_H * RS,
   backgroundColor: '#0b0a10',
   pixelArt: true,
   roundPixels: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 3 },
   // World scenes first; the UI overlay is last so it draws on top.
-  scene: [BootScene, TitleScene, BedroomScene, KitchenScene, StreetScene, ClockScene, BookOpenScene, HoleScene, CreationScene, BookFallScene, HomelandScene, PrisonScene, JoustScene, BattleScene, EndScene, SheetScene, CodexScene, PauseScene, BagScene, UIScene],
+  scene: [BootScene, TitleScene, BedroomScene, KitchenScene, StreetScene, ClockScene, BookOpenScene, HoleScene, CreationScene, BookFallScene, HomelandScene, PrisonScene, JoustScene, BattleScene, EndScene, SheetScene, CodexScene, PauseScene, BagScene, SettingsScene, UIScene],
 });
 
 watchPerformance(game);
+installDisplay(game);
 
 // Small read-only hook for automated play-testing.
 (window as unknown as { __kf: object }).__kf = {

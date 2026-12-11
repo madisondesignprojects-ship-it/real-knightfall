@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { Music } from '../../core/audiofiles';
 import { Sfx } from '../../core/audio';
 import { Controls } from '../../core/controls';
 import { COLORS, FONT_TITLE, FONT_UI, GAME_H, GAME_W } from '../../core/constants';
@@ -50,6 +51,7 @@ export class CreationScene extends Phaser.Scene {
   }
 
   create() {
+    Music.area('book');
     this.leaving = false;
     this.row = 0;
     const ui = UIScene.get(this);

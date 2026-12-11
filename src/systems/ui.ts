@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Controls } from '../core/controls';
 import { Sfx } from '../core/audio';
 import { COLORS, FONT_TITLE, FONT_UI, GAME_H, GAME_W } from '../core/constants';
+import { toggleFullscreen } from '../core/display';
 
 type Pending = { kind: 'say'; lines: string[]; idx: number; resolve: () => void } | { kind: 'choose'; options: string[]; idx: number; resolve: (i: number) => void };
 
@@ -15,6 +16,7 @@ export class UIScene extends Phaser.Scene {
   private boxText!: Phaser.GameObjects.Text;
   private nameTag!: Phaser.GameObjects.Container;
   private nameText!: Phaser.GameObjects.Text;
+  private tagG!: Phaser.GameObjects.Graphics;
   private arrow!: Phaser.GameObjects.Text;
   private choiceTexts: Phaser.GameObjects.Text[] = [];
   private pending: Pending | null = null;
@@ -44,14 +46,19 @@ export class UIScene extends Phaser.Scene {
 
     // dialogue box
     const g = this.add.graphics();
-    g.fillStyle(COLORS.panel, 0.94).fillRoundedRect(0, 0, 800, 118, 10);
+    // Round 6: richer panel: soft drop shadow, vertical gradient, double gold frame, corner studs
+    g.fillStyle(0x000000, 0.35).fillRoundedRect(4, 6, 800, 118, 12);
+    g.fillGradientStyle(0x2a2238, 0x2a2238, 0x14101c, 0x14101c, 0.96).fillRoundedRect(0, 0, 800, 118, 10);
     g.lineStyle(3, COLORS.gold, 1).strokeRoundedRect(0, 0, 800, 118, 10);
     g.lineStyle(1, COLORS.gold, 0.35).strokeRoundedRect(6, 6, 788, 106, 7);
+    g.fillStyle(0xffffff, 0.05).fillRect(10, 8, 780, 2);
+    for (const [cx, cy] of [[10, 10], [790, 10], [10, 108], [790, 108]]) g.fillStyle(COLORS.gold, 1).fillCircle(cx, cy, 3);
     this.boxText = this.add.text(30, 24, '', { fontFamily: FONT_UI, fontSize: '26px', color: COLORS.paper, wordWrap: { width: 740 }, lineSpacing: 6 });
     this.arrow = this.add.text(770, 88, '▼', { fontFamily: FONT_UI, fontSize: '18px', color: COLORS.goldText });
     this.tweens.add({ targets: this.arrow, y: 92, duration: 400, yoyo: true, repeat: -1 });
     this.box = this.add.container(80, 404, [g, this.boxText, this.arrow]).setDepth(10).setVisible(false);
     const tg = this.add.graphics();
+    this.tagG = tg;
     tg.fillStyle(COLORS.gold, 1).fillRoundedRect(0, 0, 160, 34, 6);
     this.nameText = this.add.text(80, 17, '', { fontFamily: FONT_UI, fontSize: '22px', color: '#1a1220', fontStyle: 'bold' }).setOrigin(0.5);
     this.nameTag = this.add.container(100, 384, [tg, this.nameText]).setDepth(11).setVisible(false);
@@ -62,7 +69,7 @@ export class UIScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.pending) {
         if (this.pending.kind === 'choose') {
-          const hit = this.choiceTexts.findIndex((t) => t.getBounds().contains(p.x, p.y));
+          const hit = this.choiceTexts.findIndex((t) => t.getBounds().contains(p.worldX, p.worldY));
           if (hit >= 0) { this.pending.idx = hit; this.refreshChoices(); }
           else return;
         }
@@ -74,9 +81,9 @@ export class UIScene extends Phaser.Scene {
         return;
       }
       if (Controls.isTouch && this.stick) {
-        if (p.x < GAME_W * 0.5) {
-          this.stick.id = p.id; this.stick.ox = p.x; this.stick.oy = p.y;
-          this.stick.base.setPosition(p.x, p.y).setAlpha(0.5); this.stick.knob.setPosition(p.x, p.y).setAlpha(0.8);
+        if (p.worldX < GAME_W * 0.5) {
+          this.stick.id = p.id; this.stick.ox = p.worldX; this.stick.oy = p.worldY;
+          this.stick.base.setPosition(p.worldX, p.worldY).setAlpha(0.5); this.stick.knob.setPosition(p.worldX, p.worldY).setAlpha(0.8);
         } else {
           Controls.pressAction();
           this.tweens.add({ targets: this.stick.btn, scale: 0.85, duration: 60, yoyo: true });
@@ -88,7 +95,7 @@ export class UIScene extends Phaser.Scene {
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       const s = this.stick;
       if (!s || s.id !== p.id) return;
-      const dx = p.x - s.ox, dy = p.y - s.oy;
+      const dx = p.worldX - s.ox, dy = p.worldY - s.oy;
       const d = Math.min(1, Math.hypot(dx, dy) / 50);
       const a = Math.atan2(dy, dx);
       s.knob.setPosition(s.ox + Math.cos(a) * d * 50, s.oy + Math.sin(a) * d * 50);
@@ -108,6 +115,12 @@ export class UIScene extends Phaser.Scene {
     this.menuBtn = this.add.text(GAME_W - 22, 20, '☰', { fontFamily: FONT_UI, fontSize: '34px', color: COLORS.paper, stroke: '#120d18', strokeThickness: 5 })
       .setOrigin(1, 0).setDepth(6).setAlpha(0.7).setVisible(false).setInteractive({ useHandCursor: true });
     this.menuBtn.on('pointerdown', () => { const r = this.pausable(); if (r) r.openPause(); });
+    // Round 6: fullscreen button (also F, and in Settings)
+    this.add.text(GAME_W - 70, 24, '⛶', { fontFamily: FONT_UI, fontSize: '26px', color: COLORS.paper, stroke: '#120d18', strokeThickness: 5 })
+      .setOrigin(1, 0).setDepth(6).setAlpha(0.55).setInteractive({ useHandCursor: true })
+      .on('pointerover', function (this: Phaser.GameObjects.Text) { this.setAlpha(1); })
+      .on('pointerout', function (this: Phaser.GameObjects.Text) { this.setAlpha(0.55); })
+      .on('pointerdown', () => toggleFullscreen(this.game));
 
     if (Controls.isTouch) {
       const base = this.add.circle(130, 420, 56, 0xffffff, 0.12).setStrokeStyle(3, 0xffffff, 0.4).setAlpha(0.25).setDepth(3);
@@ -184,7 +197,12 @@ export class UIScene extends Phaser.Scene {
   private openBox(speaker?: string) {
     this.box.setVisible(true).setAlpha(1);
     this.nameTag.setVisible(!!speaker);
-    if (speaker) this.nameText.setText(speaker);
+    if (speaker) {
+      this.nameText.setText(speaker);
+      const w = Math.max(160, Math.ceil(this.nameText.width) + 36);
+      this.tagG.clear().fillStyle(0x000000, 0.3).fillRoundedRect(3, 4, w, 34, 6).fillStyle(COLORS.gold, 1).fillRoundedRect(0, 0, w, 34, 6).lineStyle(1, 0xfff0c0, 0.6).strokeRoundedRect(2, 2, w - 4, 30, 5);
+      this.nameText.setX(Math.round(w / 2));
+    }
     this.setTouchVisible(false);
   }
 

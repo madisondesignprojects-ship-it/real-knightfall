@@ -10,8 +10,8 @@ import { SIGIL_H, SIGIL_W } from '../art/sigils';
 const ROWS = 12;
 const STATUS: Record<Entry['status'], [string, string]> = {
   defined: ['Defined in the design scripts', '#8ac08a'],
-  partial: ['Partly defined: see TBD', '#e8c070'],
-  tbd: ['TBD: not defined in the scripts', '#f08a5a'],
+  partial: ['Mostly told: a little is still to come', '#e8c070'],
+  tbd: ['Still to come', '#f08a5a'],
 };
 
 /** World codex: houses, lands, bestiary, weapons, stats, constellations, seasons, people. */
@@ -116,7 +116,7 @@ export class CodexScene extends Phaser.Scene {
       if (!open) img.setTintFill(0x2a2438);
       this.layer.add(img);
       this.t(62, y + 4, open ? e.name : '???', 16, open ? (on ? COLORS.goldText : COLORS.paper) : '#6a6070');
-      if (open && e.status === 'tbd') this.t(274, y + 8, 'TBD', 12, '#f08a5a').setOrigin(1, 0);
+      if (open && e.status === 'tbd') this.t(274, y + 8, '…', 12, '#f08a5a').setOrigin(1, 0);
       else if (!CodexState.isUnlocked(e) && open) this.t(274, y + 8, 'show-all', 11, '#6a6a8a').setOrigin(1, 0);
     });
     if (items.length > ROWS) {
@@ -196,7 +196,7 @@ export class CodexScene extends Phaser.Scene {
   private buildText(e: Entry) {
     const out: { k: 'body' | 'tbdh' | 'tbd'; s: string }[] = e.body.map((s) => ({ k: 'body', s }));
     if (e.tbd && e.tbd.length) {
-      out.push({ k: 'tbdh', s: 'TBD in the design scripts:' });
+      out.push({ k: 'tbdh', s: 'Still to come:' });
       e.tbd.forEach((s) => out.push({ k: 'tbd', s: `• ${s}` }));
     }
     return out;

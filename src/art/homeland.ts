@@ -108,15 +108,23 @@ export function makeHomeland(scene: Phaser.Scene, b: Biome) {
   // tree
   paint(scene, 'hl_tree', 32, 50, (p) => {
     const L = b.leaf, LD = shade(L, -0.25), LL = shade(L, 0.2), T = b.trunk;
-    if (b.tree === 'pine') { p.rect(15, 40, 3, 10, T); for (let i = 0; i < 5; i++) { const y = 4 + i * 8, hw = 4 + i * 2.5; for (let k = 0; k < 9; k++) p.rect(16 - hw * (k / 8), y + k, hw * 2 * (k / 8) + 1, 1, k < 2 ? '#ffffff' : k % 3 ? L : LD); } }
-    else if (b.tree === 'palm') { for (let y = 12; y < 50; y++) p.rect(15 + Math.round(Math.sin(y / 12) * 2), y, 3, 1, y % 4 ? T : shade(T, -0.3)); for (const [dx, dy] of [[-12, 4], [12, 4], [-10, -3], [10, -3], [0, -6]]) p.line(16, 12, 16 + dx, 12 + dy, L), p.line(16, 13, 16 + dx, 13 + dy, LD); }
-    else if (b.tree === 'cypress') { p.rect(15, 42, 3, 8, T); for (let y = 2; y < 44; y++) { const hw = Math.sin((y / 44) * Math.PI) * 6; p.rect(16 - hw, y, hw * 2 + 1, 1, y % 5 ? L : LD); } }
+    if (b.tree === 'pine') { p.rect(15, 36, 3, 14, T); for (let i = 0; i < 5; i++) { const y = 4 + i * 8, hw = 4 + i * 2.5; for (let k = 0; k < 9; k++) p.rect(16 - hw * (k / 8), y + k, hw * 2 * (k / 8) + 1, 1, k < 2 ? '#ffffff' : k % 3 ? L : LD); } }
+    else if (b.tree === 'palm') { for (let y = 12; y < 50; y++) p.rect(15 + Math.round(Math.sin(y / 12) * 2), y, 3, 1, y % 4 ? T : shade(T, -0.3)); for (const [dx, dy] of [[-12, 4], [12, 4], [-10, -3], [10, -3], [0, -6]]) p.line(16, 12, 16 + dx, 12 + dy, L), p.line(16, 13, 16 + dx, 13 + dy, LD); p.circle(16, 12, 3, shade(T, -0.2)); p.px(15, 14, '#6a4a2a'); p.px(17, 14, '#6a4a2a'); }
+    else if (b.tree === 'cypress') { p.rect(15, 36, 3, 14, T); for (let y = 2; y < 44; y++) { const hw = Math.sin((y / 44) * Math.PI) * 6; p.rect(16 - hw, y, hw * 2 + 1, 1, y % 5 ? L : LD); } }
     else if (b.tree === 'dead') { p.rect(15, 18, 3, 32, T); p.line(16, 26, 6, 14, T); p.line(17, 22, 27, 10, T); p.line(8, 16, 4, 8, T); p.line(25, 12, 29, 6, T); }
     else {
-      p.rect(15, 26, 3, 24, T);
+      // Round 6: trunk and canopy are one tree: a tapering trunk with root flare and branches
+      // that reach up into a dense, shaded crown (no gap between wood and leaves).
+      const scrub = b.tree === 'scrub';
+      const cy = scrub ? 22 : 17, ry = scrub ? 9 : 12, TD = shade(T, -0.35), TL = shade(T, 0.18);
+      for (let y = cy; y < 50; y++) { const w = 2 + (y - cy) / (50 - cy) * 2 + (y > 46 ? (y - 46) : 0); p.rect(16.5 - w / 2, y, w, 1, T); p.px(16.5 - w / 2, y, TD); p.px(16 + w / 2 - 1, y, TL); }
+      p.line(16, cy + 8, 9, cy + 2, T); p.line(17, cy + 6, 24, cy, T); p.line(16, cy + 4, 13, cy - 4, T);
       const r = rng(b.tree === 'willow' ? 3 : 4);
-      for (let i = 0; i < 40; i++) { const x = 4 + r() * 24, y = 6 + r() * (b.tree === 'scrub' ? 14 : 22); p.circle(x, y, 3, r() < 0.3 ? LD : r() < 0.6 ? L : LL); }
-      if (b.tree === 'willow') for (let x = 5; x < 28; x += 3) p.line(x, 16, x, 34, LD);
+      for (let y = -ry; y <= ry; y++) { const hw = Math.sqrt(1 - (y * y) / (ry * ry)) * 13; p.rect(16 - hw, cy + y, hw * 2, 1, LD); }
+      for (let i = 0; i < 46; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()); const x = 16 + Math.cos(a) * d * 11, y = cy + Math.sin(a) * d * (ry - 2) - 1; p.circle(x, y, 3, y > cy + 3 ? LD : (x < 15 && y < cy) ? LL : L); }
+      for (let i = 0; i < 10; i++) { const x = 8 + r() * 12, y = cy - ry + 2 + r() * 5; p.px(x, y, shade(LL, 0.15)); }
+      p.line(14, cy + ry - 3, 16, cy + 3, T);
+      if (b.tree === 'willow') for (let x = 5; x < 28; x += 3) p.line(x, cy + 2, x, cy + 16 + ((x * 7) % 5), LD);
     }
   });
   paint(scene, 'hl_tuft', 12, 10, (p) => { for (let i = 0; i < 6; i++) p.line(2 + i * 1.6, 10, 1 + i * 2, b.id === 'sisaliss' ? 0 : 5, i % 2 ? b.tuft : shade(b.tuft, -0.2)); });

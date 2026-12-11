@@ -52,6 +52,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   create() {
+    Music.area('battle');
     const hero = Save.data.hero!;
     const house = houseById(hero.house);
     const b = BIOMES[hero.house];
@@ -82,7 +83,7 @@ export class BattleScene extends Phaser.Scene {
       const foe = u.side === 'foe';
       const x = foe ? 640 + i * 90 : 330 - i * 100;
       const y = 400 + (i % 2) * 22;
-      this.add.image(x, y + 1, 'shadow').setScale(4, 3).setAlpha(0.6);
+      this.add.image(x, y - 2, 'foot_shadow').setScale(u.id === 'hero' && this.mounted ? 7 : 4.5, 4).setAlpha(0.9);
       const s = this.add.sprite(x, y, u.tex, FRAME.side).setOrigin(0.5, 1).setScale(u.id === 'girl' ? 4 : 5).setFlipX(foe);
  this.spr.set(u, s);
       if (u.id === 'hero' && this.mounted) {
@@ -92,7 +93,11 @@ export class BattleScene extends Phaser.Scene {
       }
     };
     party.forEach(place);
+    // idle breathing
     this.units.filter((u) => u.side === 'foe').forEach(place);
+    for (const [, sp] of this.spr) this.tweens.add({ targets: sp, scaleY: sp.scaleY * 1.03, duration: 900 + Math.random() * 300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    if (this.steed) this.tweens.add({ targets: this.steed, scaleY: 5.12, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    UIScene.get(this).clearObjective();
     if (this.kind === 'field') {
       // the girl, tied up beside the cart
       const g = this.add.sprite(820, 410, 'npc_girl', FRAME.down).setOrigin(0.5, 1).setScale(4);
@@ -128,7 +133,6 @@ export class BattleScene extends Phaser.Scene {
     this.turnTxt = this.add.text(640, 440, '', { fontFamily: FONT_UI, fontSize: '13px', color: '#8a8098' });
     this.cursor = this.add.text(0, 0, '▼', { fontFamily: FONT_UI, fontSize: '22px', color: COLORS.goldText, stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setVisible(false);
     this.tweens.add({ targets: this.cursor, y: '+=4', duration: 300, yoyo: true, repeat: -1 });
-    this.add.text(GAME_W - 24, 12, 'Placeholder foes & numbers (TBD)', { fontFamily: FONT_UI, fontSize: '12px', color: '#a89cb8' }).setOrigin(1, 0);
     this.refresh();
     grade(this, b.mood === 'evening' ? 'evening' : b.mood, { tilt: 0.25, bloom: 0.35 });
     this.cameras.main.fadeIn(700, 0, 0, 0);
@@ -140,8 +144,8 @@ export class BattleScene extends Phaser.Scene {
   private async run() {
     await this.wait(500);
     await this.say(this.kind === 'field'
-      ? 'You wake in a field, bound, as two bandits argue over a cart. A little girl is tied beside it. Your bonds give. Fight!'
-      : this.mounted ? 'Bandits block the road! You meet them in the saddle. (Mounted: +2 attack, +2 speed, Charge.)' : 'Bandits block the road!');
+      ? 'You wake in a field, bound, as two men of the Red Hand, Gorran Half-Ear and Vesk the Knife, argue over a cart. A little girl is tied beside it. Your bonds give. Fight!'
+      : this.mounted ? 'Bandits block the road! You meet them in the saddle. (Mounted: +2 attack, +2 speed, Charge.)' : 'The Red Hand blocks the road!');
     let round = 1;
     for (;;) {
       const order = this.units.filter(alive).sort((a, b) => b.spd - a.spd);
@@ -247,7 +251,7 @@ export class BattleScene extends Phaser.Scene {
   private async girlTurn(u: Unit) {
     const hero = this.units.find((x) => x.id === 'hero')!;
     for (;;) {
-      await this.say('The Girl: what should she do?', 0);
+      await this.say('Elowen: what should she do?', 0);
       const c = await this.menu([u.cd > 0 ? `Mend (${u.cd})` : 'Mend', 'Rally', 'Throw a stone'], false, u.cd > 0 || hero.hp > hero.maxHp * 0.6 ? 2 : 0);
       if (c === 0) {
         if (u.cd > 0) { Sfx.deny(); continue; }
@@ -288,9 +292,18 @@ export class BattleScene extends Phaser.Scene {
     const s = this.spr.get(h.target)!;
     if (h.miss) { this.pop(h.target, 'miss', '#c8c8d8'); this.log.setText(`${a.name} ${/^[A-Z]/.test(verb) ? `uses ${verb} on` : verb} ${h.target.name}, but misses.`); Sfx.whoosh(); return; }
     if (!Recorded.pick(['hit', 'hit2'], 0.6)) Sfx.thud();
-    this.cameras.main.shake(120, h.crit ? 0.012 : 0.005);
+    this.cameras.main.shake(h.crit ? 220 : 130, h.crit ? 0.014 : 0.006);
+    if (h.crit) this.cameras.main.flash(90, 255, 240, 200, false);
     s.setTintFill(0xffffff);
-    this.time.delayedCall(90, () => s.clearTint());
+    this.time.delayedCall(90, () => { s.setTintFill(0xff5040); this.time.delayedCall(60, () => s.clearTint()); });
+    // Round 6: slash arc, sparks, knockback, and a house-coloured burst for skills
+    const skill = /^[A-Z]/.test(verb);
+    const col = a.side === 'party' && skill ? houseById(Save.data.hero!.house).glow : 0xfff0c8;
+    this.slash(s.x, s.y - 70, a.side === 'foe' ? -1 : 1, col, h.crit || skill);
+    this.burst(s.x, s.y - 70, skill ? col : 0xffe0a0, skill ? 26 : 12);
+    const dir = a.side === 'foe' ? -1 : 1;
+    const base = s.getData('hx') ?? s.x; s.setData('hx', base);
+    this.tweens.add({ targets: [s, ...(h.target.id === 'hero' && this.steed ? [this.steed] : [])], x: `+=${dir * (h.crit ? 26 : 14)}`, duration: 90, yoyo: true, ease: 'Quad.out' });
     this.pop(h.target, `${h.dmg}${h.crit ? '!' : ''}`, h.crit ? '#ffe070' : '#ffffff');
     const act = /^[A-Z]/.test(verb) ? `uses ${verb} on` : verb;
     this.log.setText(`${a.name} ${act} ${h.target.name} for ${h.dmg}${h.crit ? ' (critical!)' : ''}.`);
@@ -308,8 +321,15 @@ export class BattleScene extends Phaser.Scene {
     const s = this.spr.get(u)!;
     for (const f of this.units) if (f.st.covered === u) f.st.covered = undefined;
     Sfx.deny();
-    await new Promise<void>((r) => this.tweens.add({ targets: s, alpha: 0.001, angle: u.side === 'foe' ? 80 : -80, duration: 500, onComplete: () => r() }));
-    s.setAlpha(0.25);
+    this.tweens.killTweensOf(s);
+    s.setTint(0xd0c0c0);
+    // stagger, topple and thud into the dust
+    await new Promise<void>((r) => this.tweens.add({ targets: s, x: s.x + (u.side === 'foe' ? 10 : -10), duration: 160, yoyo: true, repeat: 1, onComplete: () => r() }));
+    await new Promise<void>((r) => this.tweens.add({ targets: s, angle: u.side === 'foe' ? 88 : -88, y: s.y + 8, duration: 420, ease: 'Bounce.out', onComplete: () => r() }));
+    this.cameras.main.shake(160, 0.008);
+    this.dustPuff(s.x, s.y, 22);
+    this.tweens.add({ targets: s, alpha: 0.35, duration: 600 });
+    s.setTint(0x806878);
     await this.say(`${u.name} falls.`, 700);
   }
 
@@ -342,7 +362,7 @@ export class BattleScene extends Phaser.Scene {
     addItem('trinket', 1);
     const vt = this.add.text(GAME_W / 2, 200, 'Victory', { fontFamily: FONT_TITLE, fontSize: '56px', color: '#ffe8a8', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5).setAlpha(0);
     this.tweens.add({ targets: vt, alpha: 1, duration: 500 });
-    await this.say(`+${xp} XP · +${coin} ${Coin.name} · a Bandit Token${lv ? ` · Level up! (+${lv} stat and perk point${lv > 1 ? 's' : ''})` : ''}`, 2200);
+    await this.say(`+${xp} XP · +${coin} ${Coin.name} · a Red Hand Token${lv ? ` · Level up! (+${lv} stat and perk point${lv > 1 ? 's' : ''})` : ''}`, 2200);
     vt.destroy();
     if (this.kind === 'field') {
       Save.setFlag('fieldWon');
@@ -352,26 +372,27 @@ export class BattleScene extends Phaser.Scene {
       Sfx.page();
       await this.say('You cut her bonds. She looks up at the sigil you wear: it is her house too.', 1800);
       g.setFrame(FRAME.side).setFlipX(true);
-      await this.say('“Will you take me home?” (Her name is not in the scripts yet: TBD.)', 2000);
-      await this.say('The Girl has joined you as a support companion.', 1600);
+      await this.say('“I’m Elowen. Will you take me home?”', 2000);
+      await this.say('Elowen has joined you as a support companion.', 1600);
       world().companion = true;
       Save.checkpoint('ch3_homeland');
       this.cameras.main.fadeOut(900, 0, 0, 0);
       await this.wait(950);
-      await UIScene.get(this).card('Chapter 3', 'The Road Home (build placeholder title)', 2200);
+      await UIScene.get(this).card('Chapter 3', 'The Road Home', 2200);
       this.scene.start('Homeland', { at: 'road' });
     } else {
       bump('roadWins');
       // Round 5, crime list: "enslave enemies". You may bind a beaten bandit and bring them to the gate.
       await this.say('One bandit is still breathing. Bind them and take them captive?', 0);
       const c = await this.menu(['Bind the bandit (take captive)', 'Let them crawl away'], false, 1);
-      if (c === 0) { bump('captives'); await this.say('You bind the bandit. The gate guard will decide what happens to them. (Captives: placeholder)', 1600); }
+      if (c === 0) { bump('captives'); await this.say('You bind the bandit. The gate guard will decide what happens to them.', 1600); }
       this.scene.start('Homeland', { at: 'wild' });
     }
   }
 
   // ---------- helpers ----------
   private refresh() {
+    this.statusFx();
     for (const [u, o] of this.bars) {
       o.bar.width = Math.max(0, 140 * (u.hp / u.maxHp));
       o.txt.setText(`${u.hp}/${u.maxHp}`);
@@ -388,8 +409,47 @@ export class BattleScene extends Phaser.Scene {
 
   private pop(u: Unit, text: string, color: string) {
     const s = this.spr.get(u)!;
-    const t = this.add.text(s.x, s.y - 150, text, { fontFamily: FONT_UI, fontSize: '28px', color, stroke: '#000', strokeThickness: 5 }).setOrigin(0.5).setDepth(50);
-    this.tweens.add({ targets: t, y: t.y - 40, alpha: 0, duration: 900, onComplete: () => t.destroy() });
+    const big = text.endsWith('!');
+    const t = this.add.text(Math.round(s.x + Phaser.Math.Between(-12, 12)), Math.round(s.y - 150), text, { fontFamily: FONT_UI, fontSize: big ? '40px' : '30px', color, stroke: '#1a0c10', strokeThickness: 6 }).setOrigin(0.5).setDepth(50).setScale(0.4);
+    this.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.out' });
+    this.tweens.add({ targets: t, y: t.y - 46, alpha: 0, delay: 380, duration: 700, ease: 'Quad.in', onComplete: () => t.destroy() });
+  }
+
+  // ---------- Round 6 combat effects ----------
+  /** A crescent weapon arc across the target. */
+  private slash(x: number, y: number, dir: number, color: number, heavy: boolean) {
+    const g = this.add.graphics().setDepth(45).setBlendMode(Phaser.BlendModes.ADD);
+    const r = heavy ? 70 : 54;
+    g.lineStyle(heavy ? 10 : 7, color, 1).beginPath().arc(0, 0, r, -1.9, 0.5).strokePath();
+    g.lineStyle(3, 0xffffff, 1).beginPath().arc(0, 0, r - 4, -1.7, 0.3).strokePath();
+    g.setPosition(x, y).setScale(dir, 1).setAngle(dir > 0 ? -20 : 20).setAlpha(1);
+    this.tweens.add({ targets: g, angle: dir > 0 ? 40 : -40, alpha: 0, scaleY: 1.15, duration: 230, ease: 'Quad.out', onComplete: () => g.destroy() });
+  }
+  private burst(x: number, y: number, color: number, n: number) {
+    const e = this.add.particles(x, y, 'mote', { speed: { min: 80, max: 260 }, angle: { min: 0, max: 360 }, scale: { start: 2.6, end: 0 }, lifespan: { min: 250, max: 520 }, tint: [color, 0xffffff], blendMode: 'ADD', emitting: false }).setDepth(46);
+    e.explode(n);
+    this.time.delayedCall(700, () => e.destroy());
+  }
+  private dustPuff(x: number, y: number, n: number) {
+    const e = this.add.particles(x, y - 4, 'mote', { speedX: { min: -120, max: 120 }, speedY: { min: -50, max: -5 }, scale: { start: 4, end: 1 }, alpha: { start: 0.55, end: 0 }, lifespan: 700, tint: 0xc8b490, emitting: false }).setDepth(44);
+    e.explode(n);
+    this.time.delayedCall(900, () => e.destroy());
+  }
+  /** Status particles: bleeding drops and stun stars, refreshed each turn. */
+  private statusFx() {
+    for (const [u, s] of this.spr) {
+      const want = alive(u) ? (u.st.bleed ? 'bleed' : u.st.stun ? 'stun' : '') : '';
+      const cur = s.getData('fx') as Phaser.GameObjects.Particles.ParticleEmitter | undefined;
+      if ((s.getData('fxk') ?? '') === want) { cur?.setPosition(s.x, s.y - 80); continue; }
+      cur?.destroy();
+      s.setData('fxk', want);
+      if (!want) { s.setData('fx', undefined); continue; }
+      const e = want === 'bleed'
+        ? this.add.particles(s.x, s.y - 80, 'mote', { x: { min: -14, max: 14 }, speedY: { min: 40, max: 90 }, gravityY: 300, scale: { start: 2, end: 1 }, lifespan: 500, tint: [0xc02020, 0x801010], frequency: 120 })
+        : this.add.particles(s.x, s.y - 150, 'mote', { emitZone: { type: 'edge', source: new Phaser.Geom.Ellipse(0, 0, 50, 14), quantity: 12 }, scale: 2.2, lifespan: 400, tint: 0xffe060, blendMode: 'ADD', frequency: 60 });
+      e.setDepth(47);
+      s.setData('fx', e);
+    }
   }
 
   private lunge(a: Unit, t: Unit, reach = 0.55) {
@@ -399,10 +459,26 @@ export class BattleScene extends Phaser.Scene {
       if (!Recorded.pick(['swing', 'swing2', 'swing3'], 0.5)) Sfx.whoosh();
       const st = this.steed, coat = world().horse!.coat;
       st.setFrame(coat * 2 + 1);
-      return new Promise<void>((r) => this.tweens.add({ targets: [s, st], x: `+=${dx}`, duration: 220, yoyo: true, ease: 'Quad.easeIn', onYoyo: () => r(), onComplete: () => st.setFrame(coat * 2) }));
+      const charge = reach > 0.7;
+      const ghosts: Phaser.GameObjects.Image[] = [];
+      const trail = charge ? this.time.addEvent({ delay: 30, repeat: 8, callback: () => {
+        for (const o of [st, s]) { const gI = this.add.image(o.x, o.y, o.texture.key, o.frame.name).setOrigin(0.5, 1).setScale(o.scaleX, o.scaleY).setAlpha(0.35).setTint(0xffd8a0); ghosts.push(gI); this.tweens.add({ targets: gI, alpha: 0, duration: 260, onComplete: () => gI.destroy() }); }
+        this.dustPuff(st.x - 30, st.y, 3);
+      } }) : null;
+      return new Promise<void>((r) => this.tweens.add({ targets: [s, st], x: `-=${charge ? 24 : 10}`, duration: charge ? 200 : 120, ease: 'Quad.out', onComplete: () => {
+        this.tweens.add({ targets: [s, st], x: `+=${dx + (charge ? 24 : 10)}`, duration: charge ? 240 : 200, yoyo: true, ease: 'Quad.easeIn', onYoyo: () => { if (charge) this.cameras.main.shake(200, 0.01); r(); }, onComplete: () => { st.setFrame(coat * 2); trail?.remove(); } });
+      } }));
     }
     if (!Recorded.pick(['swing', 'swing2', 'swing3'], 0.5)) Sfx.whoosh();
-    return new Promise<void>((r) => this.tweens.add({ targets: s, x: s.x + dx, duration: 160, yoyo: true, ease: 'Quad.easeIn', onYoyo: () => r() }));
+    // wind back, then lunge with a little hop and a lean into the blow
+    const x0 = s.x, dir = Math.sign(dx) || 1;
+    return new Promise<void>((r) => this.tweens.add({ targets: s, x: x0 - dir * 10, angle: -dir * 6, duration: 110, ease: 'Quad.out', onComplete: () => {
+      this.tweens.add({ targets: s, y: s.y - 10, duration: 90, yoyo: true });
+      this.tweens.add({ targets: s, x: x0 + dx, angle: dir * 10, duration: 150, ease: 'Quad.in', onComplete: () => {
+        r();
+        this.tweens.add({ targets: s, x: x0, angle: 0, duration: 260, delay: 80, ease: 'Quad.out' });
+      } });
+    } }));
   }
 
   private say(text: string, hold = 1100) {

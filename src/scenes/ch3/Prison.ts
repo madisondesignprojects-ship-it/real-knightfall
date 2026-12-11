@@ -10,11 +10,13 @@ import { heroTexture } from '../../art/hero';
 import { BIOMES, makeHomeland } from '../../art/homeland';
 import { makeNpcs } from '../../art/npcs';
 import { makePrison } from '../../art/prison';
-import { ambient, grade, light } from '../../fx/hd2d';
+import { ambient, dust, grade, light } from '../../fx/hd2d';
 import { openOverlay } from '../../core/codex';
 import { progress } from '../../systems/progress';
 import { Coin, bump, deed, recall, remember, world } from '../../systems/world';
 import { clock, passHours } from '../../systems/time';
+import { notifyStanding } from '../../systems/notify';
+import { CAPTOR, GIRL, JAILER } from '../../core/names';
 
 type Mode = 'cell' | 'captive';
 
@@ -24,7 +26,6 @@ type Mode = 'cell' | 'captive';
  *             pay double the fine, or pick the lock with a nail found in the wall.
  * 'captive' = taken by bandits after losing on the road and forced to work in chains.
  *             Ways out: work and wait, saw the chain with a flint (easier at night), or buy freedom.
- * Sentence lengths, odds and prices are PLACEHOLDERS (CODEX_TBD).
  */
 export class PrisonScene extends RoomScene {
   private mode: Mode = 'cell';
@@ -36,13 +37,13 @@ export class PrisonScene extends RoomScene {
   init(data: { mode?: Mode }) { this.mode = data.mode ?? 'cell'; }
 
   create() {
+    Music.area('prison');
     const hero = Save.data.hero!;
     this.house = hero.house;
     makePrison(this);
     makeNpcs(this, hero.house);
     heroTexture(this, hero, 'hero');
     this.world = { w: 320, h: 180 };
-    Music.stop();
     if (this.mode === 'cell') this.buildCell(); else this.buildCamp();
     this.timeTxt = this.ui.add.text(940, 14, '', { fontFamily: 'Pixelify Sans, monospace', fontSize: '14px', color: '#c8d4e8', stroke: '#120d18', strokeThickness: 4 }).setOrigin(1, 0).setDepth(7);
     this.events.once('shutdown', () => this.timeTxt?.destroy());
@@ -61,15 +62,21 @@ export class PrisonScene extends RoomScene {
     this.add.image(60, 150, 'pr_cot').setOrigin(0.5, 1).setDepth(150);
     this.add.image(170, 136, 'pr_bucket').setOrigin(0.5, 1).setDepth(136);
     const jailer = this.add.sprite(262, 120, 'npc_guard', FRAME.side).setOrigin(0.5, 1).setDepth(120).setFlipX(true);
-    this.add.image(262, 119, 'shadow').setDepth(119);
+    this.add.image(262, 119, 'foot_shadow').setDepth(119);
     this.tweens.add({ targets: jailer, x: 276, duration: 4200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     // moonlight from the window, and the jailer's torch
-    const moon = light(this, 132, 120, 0.9, 0x8aa8ff, 0.35);
-    moon.setScale(0.7, 1.2);
+    // moonbeam: a soft shaft from the window to a pool on the floor (no longer washing out the hero)
+    const beam = this.add.graphics().setDepth(9000).setBlendMode(Phaser.BlendModes.ADD);
+    beam.fillStyle(0x7a90d0, 0.10).fillPoints([new Phaser.Geom.Point(120, 40), new Phaser.Geom.Point(144, 40), new Phaser.Geom.Point(118, 150), new Phaser.Geom.Point(70, 150)], true);
+    light(this, 96, 146, 0.5, 0x8aa8ff, 0.22).setScale(0.6, 0.18);
+    dust(this, 80, 40, 60, 100, 0xc8d8ff, 1);
     light(this, 251, 46, 0.55, 0xff9a40, 0.8, 0.25);
-    light(this, 251, 120, 1.0, 0xff8a30, 0.25);
-    ambient(this, 320, 180, 0x9a9ac8, 1);
-    grade(this, 'evening', { tilt: 0.3, vignette: 0.6 });
+    light(this, 251, 120, 1.2, 0xff8a30, 0.32);
+    light(this, 200, 110, 0.9, 0xff9a40, 0.18);
+    ambient(this, 320, 180, 0xc2bcd8, 1);
+    // warm candle by the cot
+    light(this, 92, 132, 0.35, 0xffb060, 0.5, 0.2);
+    grade(this, 'evening', { tilt: 0.3, vignette: 0.45 });
     this.bounds = new Phaser.Geom.Rectangle(16, 112, 172, 52);
     this.setupPlayer(110, 146, 'hero', 'down');
     this.walls.push(new Phaser.Geom.Rectangle(30, 140, 60, 10));
@@ -91,7 +98,7 @@ export class PrisonScene extends RoomScene {
     this.add.image(100, 140, 'pr_post').setOrigin(0.5, 1).setDepth(140);
     this.add.image(60, 118, 'pr_logs').setOrigin(0.5, 1).setDepth(118);
     [[20, 104], [300, 102], [150, 100]].forEach(([x, y]) => this.add.image(x, y, 'hl_tree').setOrigin(0.5, 1).setDepth(y));
-    this.add.image(226, 133, 'shadow').setDepth(133);
+    this.add.image(226, 133, 'foot_shadow').setDepth(133);
     this.add.sprite(226, 134, 'bandit_brute', FRAME.side).setOrigin(0.5, 1).setDepth(134).setFlipX(true);
     const night = 1 - clock().daylight;
     light(this, 200, 124, 0.55, 0xff8030, 0.8, 0.3);
@@ -112,13 +119,13 @@ export class PrisonScene extends RoomScene {
     if (this.mode === 'cell') {
       if (!recall('sentence')) remember('sentence', 1);
       bump('jailed');
-      await this.say(['The cell door slams. Straw, a bucket, a barred window.', `Sentence: ${this.sentence} day${this.sentence > 1 ? 's' : ''} (placeholder). Or find another way out.`]);
-      if (world().companion) await this.say('Through the window you glimpse the Girl outside, waiting by the gate. She is safe. She will wait.');
+      await this.say(['The cell door slams. Straw, a bucket, a barred window.', `Sentence: ${this.sentence} day${this.sentence > 1 ? 's' : ''}. ${JAILER} keeps the key. Or find another way out.`]);
+      if (world().companion) await this.say(`Through the window you glimpse ${GIRL.name} outside, waiting by the gate. She is safe. She will wait.`);
       this.ui.objective('Serve your time (cot), bribe the jailer, or escape.');
     } else {
       remember('work', 0);
-      await this.say(['You wake in chains at a bandit camp. They mean to work you until you drop, or sell you on.', '(Becoming enslaved: placeholder system from the crime list.)']);
-      if (world().companion) await this.say('The Girl slipped away in the fight and hid. She will find you once you are free.');
+      await this.say(['You wake in chains at a bandit camp. They mean to work you until you drop, or sell you on.', 'Their chain-master, ' + CAPTOR + ', sets you to splitting logs.']);
+      if (world().companion) await this.say(`${GIRL.name} slipped away in the fight and hid. She will find you once you are free.`);
       this.ui.objective('Work (logs), saw the chain (post), or deal with the captor.');
     }
   }
@@ -133,7 +140,7 @@ export class PrisonScene extends RoomScene {
     const w = world();
     w.fine = 0;
     remember('sentence', 0); remember('escaped', 0); remember('banned', 0);
-    deed(this.house, 2, 'servedTime');
+    notifyStanding(this, deed(this.house, 2, 'servedTime'));
     await this.ui.card(`${this.sentence || 1} day${this.sentence > 1 ? 's' : ''} later`, 'Your debt to the village is paid.', 1600);
     this.release('village', 'The jailer unlocks the door. “Your fine is cleared. Behave.” (+2 standing for serving your time)');
   }
@@ -167,8 +174,8 @@ export class PrisonScene extends RoomScene {
     this.cameras.main.shake(150, 0.005);
     remember('sentence', this.sentence + 1);
     if (Math.random() < 0.5) remember('nail', 0);
-    deed(this.house, -2);
-    await this.say(['The nail scrapes loudly. The jailer bangs on the bars.', `“Another day for that.” Sentence: ${this.sentence} days.${recall('nail') ? '' : ' (The nail snapped.)'}`], 'Jailer');
+    notifyStanding(this, deed(this.house, -2));
+    await this.say(['The nail scrapes loudly. The jailer bangs on the bars.', `“Another day for that.” Sentence: ${this.sentence} days.${recall('nail') ? '' : ' (The nail snapped.)'}`], JAILER);
   }
 
   private async windowLook() {
@@ -179,19 +186,19 @@ export class PrisonScene extends RoomScene {
   private async jailer() {
     const w = world();
     const bribe = 20;
-    const c = await this.ui.choose(`“What?” (You have ${w.coin} ${Coin.name}.)`, [`Pay double the fine (${w.fine * 2})`, `Bribe the jailer (${bribe})`, 'Leave'], 'Jailer');
+    const c = await this.ui.choose(`“What?” (You have ${w.coin} ${Coin.name}.)`, [`Pay double the fine (${w.fine * 2})`, `Bribe the jailer (${bribe})`, 'Leave'], JAILER);
     if (c === 0) {
-      if (!Coin.spend(w.fine * 2)) { Sfx.deny(); return this.say('“You haven\'t got it.”', 'Jailer'); }
+      if (!Coin.spend(w.fine * 2)) { Sfx.deny(); return this.say('“You haven\'t got it.”', JAILER); }
       w.fine = 0; remember('sentence', 0); remember('escaped', 0); remember('banned', 0); Save.write();
       return this.release('village', '“Paid, twice over. Out you go.”');
     }
     if (c === 1) {
-      if (w.coin < bribe) { Sfx.deny(); return this.say('“That\'s not enough to make me look away.”', 'Jailer'); }
-      const odds = Math.max(20, Math.min(80, 50 + w.standing[this.house]));
+      if (w.coin < bribe) { Sfx.deny(); return this.say('“That\'s not enough to make me look away.”', JAILER); }
+      const odds = Math.max(20, Math.min(80, w.standing[this.house]));
       Coin.spend(bribe);
-      if (Math.random() * 100 < odds) { Sfx.confirm(); await this.say('The jailer pockets the coin and leaves the door unlocked. “I saw nothing.”', 'Jailer'); return this.escape(); }
+      if (Math.random() * 100 < odds) { Sfx.confirm(); await this.say('The jailer pockets the coin and leaves the door unlocked. “I saw nothing.”', JAILER); return this.escape(); }
       remember('sentence', this.sentence + 1);
-      return this.say(`“Trying to bribe me? That's another day.” (He kept the coin.) Sentence: ${this.sentence} days.`, 'Jailer');
+      return this.say(`“Trying to bribe me? That's another day.” (He kept the coin.) Sentence: ${this.sentence} days.`, JAILER);
     }
   }
 
@@ -200,7 +207,7 @@ export class PrisonScene extends RoomScene {
     remember('sentence', 0);
     const w = world();
     w.fine = Math.max(10, w.fine * 2);
-    deed(this.house, -4, 'escaped');
+    notifyStanding(this, deed(this.house, -4, 'escaped'));
     this.release('wild', `You are free, but wanted: the fine is now ${w.fine} ${Coin.name}, and the gate guard will know your face.`);
   }
 
@@ -226,19 +233,19 @@ export class PrisonScene extends RoomScene {
     const c = await this.ui.choose('Saw at the chain with the flint?', [`Try now (${this.chainChance()}%${clock().daylight < 0.3 ? ', night' : ', better at night'})`, 'Wait']);
     if (c !== 0) return;
     await this.wait(500);
-    if (Math.random() * 100 < this.chainChance()) { Sfx.confirm(); await this.say('The worn link gives. You slip into the dark.'); return this.release('wild', 'Free. Far from the fire, the Girl runs out of the reeds to meet you.'); }
+    if (Math.random() * 100 < this.chainChance()) { Sfx.confirm(); await this.say('The worn link gives. You slip into the dark.'); return this.release('wild', 'Free. Far from the fire, Elowen runs out of the reeds to meet you.'); }
     Sfx.deny(); this.cameras.main.shake(150, 0.006); remember('flint', 0);
-    await this.say('“Oi!” The captor takes the flint and cuffs you. You will need to find another.', 'Captor');
+    await this.say('“Oi!” The captor takes the flint and cuffs you. You will need to find another.', CAPTOR);
   }
 
   private async captor() {
     const w = world();
     const price = Math.max(10, w.coin);
-    const c = await this.ui.choose('“Back to work.”', [`Buy your freedom (all your ${Coin.name}: ${w.coin})`, 'Leave'], 'Captor');
+    const c = await this.ui.choose('“Back to work.”', [`Buy your freedom (all your ${Coin.name}: ${w.coin})`, 'Leave'], CAPTOR);
     if (c !== 0) return;
-    if (w.coin < 10) { Sfx.deny(); return this.say('“That\'s nothing. Work.”', 'Captor'); }
+    if (w.coin < 10) { Sfx.deny(); return this.say('“That\'s nothing. Work.”', CAPTOR); }
     Coin.spend(price);
-    await this.say('The captor weighs the purse, grunts, and unlocks the ring.', 'Captor');
+    await this.say('The captor weighs the purse, grunts, and unlocks the ring.', CAPTOR);
     this.release('wild', 'You are free, and poorer.');
   }
 

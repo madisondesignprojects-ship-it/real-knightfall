@@ -362,9 +362,10 @@ const r5: Entry[] = [
   }),
 ];
 
-export const ENTRIES: Entry[] = [
+import { settle } from './settled';
+export const ENTRIES: Entry[] = ([
   ...houseEntries, houseGeneral, ...r4.filter((e) => e.section === 'houses'), ...landEntries, ...bestiary, ...weaponEntries, ...statEntries, ...starEntries, ...seasonEntries, ...people, ...r4.filter((e) => e.section !== 'houses'), ...r5,
-];
+] as Entry[]).map(settle);
 
 export const entriesOf = (s: SectionId) => ENTRIES.filter((e) => e.section === s);
 

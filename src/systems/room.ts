@@ -60,7 +60,7 @@ export abstract class RoomScene extends Phaser.Scene {
     this.busy = false;
     this.movedDistance = 0;
     Controls.cancel();
-    this.playerShadow = this.add.image(x, y, 'shadow').setOrigin(0.5, 0.5);
+    this.playerShadow = this.add.image(x, y, 'foot_shadow').setOrigin(0.5, 0.5);
     this.player = this.add.sprite(x, y, key, FRAME.down).setOrigin(0.5, 1);
     this.face(face);
     this.hint = this.add.image(0, 0, Controls.isTouch ? 'hint_tap' : 'hint').setOrigin(0.5, 1).setDepth(8000).setVisible(false);
@@ -122,7 +122,7 @@ export abstract class RoomScene extends Phaser.Scene {
   update(_t: number, dtMs: number) {
     if (this.depthScale && this.player) { const d = this.depthScale; const k = Phaser.Math.Clamp((this.player.y - d.y0) / (d.y1 - d.y0), 0, 1); this.player.setScale(d.s0 + (d.s1 - d.s0) * k); }
     const dt = Math.min(dtMs, 50) / 1000;
-    this.playerShadow.setPosition(this.player.x, this.player.y - 1).setDepth(this.player.y - 0.5);
+    this.playerShadow.setPosition(this.player.x, this.player.y - 0.5).setDepth(this.player.y - 0.5);
     this.player.setDepth(this.player.y);
     if (this.busy || this.ui.talking) {
       Controls.key('KeyP');

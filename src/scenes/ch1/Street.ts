@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { Music } from '../../core/audiofiles';
 import { RoomScene } from '../../systems/room';
 import { Sfx } from '../../core/audio';
 import { Save } from '../../core/save';
@@ -28,6 +29,7 @@ export class StreetScene extends RoomScene {
   }
 
   create() {
+    Music.area('home');
     const morning = this.phase === 'morning';
     const W = 760;
     this.world = { w: 760, h: 180 };

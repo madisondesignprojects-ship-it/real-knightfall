@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { Music } from '../../core/audiofiles';
 import { RoomScene } from '../../systems/room';
 import { Sfx } from '../../core/audio';
 import { Controls } from '../../core/controls';
@@ -16,6 +17,7 @@ export class HoleScene extends RoomScene {
   }
 
   create() {
+    Music.area('book');
     this.told = false;
     this.ui.clearObjective();
     this.world = { w: 320, h: 180 };

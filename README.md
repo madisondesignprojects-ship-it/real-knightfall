@@ -82,3 +82,12 @@ Everything here that the scripts leave open is a labelled placeholder and is lis
 - **Jousting & tourneys** (`src/scenes/Joust.ts`): in summer a herald on the road runs a three-pass joust with a timing strike.
 - Fix: the horse sprite sheet now has real frames; the villager's interaction point no longer drags the guard's.
 - Tests: `scripts/r5.mjs`, `scripts/r5j.mjs`.
+
+## Round 6 (Jacob, t399u / t401u): make it pretty
+- Crisp rendering: drawn at 2x where the screen allows (`src/core/display.ts`), text at matching resolution; fullscreen (F, ⛶ button, Settings).
+- Settings on the title screen and in the pause menu (master / music / sound-effect volume, fullscreen), saved in localStorage. The codex left the title screen (still in the pause menu).
+- Names for everything (`src/core/names.ts`, codex fixes in `src/core/settled.ts`). Held for Jacob: the Chain Trade (enslaving civilians) and the Ordeal of Steel (trial by combat).
+- Standing 0-100, everyone starts at 50 (old saves migrated); Baylor and Sisaliss are sworn rivals; daily favours and trade-off choices; stacked house-coloured notices (`src/systems/notify.ts`).
+- Combat animation: wind-up lunges, slash arcs, flashes, knockback, crit flash, sparks, skill bursts, bleed and stun particles, toppling deaths with dust, mounted charge afterimages.
+- Music: per-area CC0 playlists with silence between tracks (see audio-licenses/LICENSES.md); the bass after character creation is untouched (music fades out for it).
+- Foot shadows fixed (the texture was being overwritten by the shadow-figure character); trees joined trunk-to-canopy; brighter prison; fireflies, wildflowers, richer dialogue panels.

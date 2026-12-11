@@ -27,25 +27,26 @@ export class PauseScene extends Phaser.Scene {
   create() {
     this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000000, 0.66).setOrigin(0).setInteractive();
     const g = this.add.graphics();
-    g.fillStyle(COLORS.panel, 0.96).fillRoundedRect(GAME_W / 2 - 190, 80, 380, 420, 12);
-    g.lineStyle(3, COLORS.gold, 1).strokeRoundedRect(GAME_W / 2 - 190, 80, 380, 420, 12);
-    g.lineStyle(1, COLORS.gold, 0.35).strokeRoundedRect(GAME_W / 2 - 184, 86, 368, 408, 9);
-    this.add.text(GAME_W / 2, 124, 'Paused', { fontFamily: FONT_TITLE, fontSize: '34px', color: COLORS.goldText }).setOrigin(0.5);
+    g.fillStyle(COLORS.panel, 0.96).fillRoundedRect(GAME_W / 2 - 190, 60, 380, 460, 12);
+    g.lineStyle(3, COLORS.gold, 1).strokeRoundedRect(GAME_W / 2 - 190, 60, 380, 460, 12);
+    g.lineStyle(1, COLORS.gold, 0.35).strokeRoundedRect(GAME_W / 2 - 184, 66, 368, 448, 9);
+    this.add.text(GAME_W / 2, 100, 'Paused', { fontFamily: FONT_TITLE, fontSize: '34px', color: COLORS.goldText }).setOrigin(0.5);
     this.items = [
       { label: 'Resume', act: () => this.resume() },
       { label: 'Journal', act: () => this.open('Sheet') },
       ...(Save.data.hero && Save.flag('fieldWon') ? [{ label: 'Bag & Standing', act: () => this.open('Bag') }] : []),
       { label: 'World Codex', act: () => this.open('Codex') },
       { label: 'Title screen', act: () => this.toTitle() },
+      { label: 'Settings', act: () => this.open('Settings') },
       { label: () => `Music: ${Music.muted ? 'Off' : 'On'} (M)`, act: () => { Music.toggle(); this.refresh(); } },
     ];
     this.rows = this.items.map((it, i) =>
-      this.add.text(GAME_W / 2, 176 + i * 48, '', { fontFamily: FONT_UI, fontSize: '28px', color: COLORS.paper }).setOrigin(0.5)
+      this.add.text(GAME_W / 2, 148 + i * 44, '', { fontFamily: FONT_UI, fontSize: '28px', color: COLORS.paper }).setOrigin(0.5)
         .setInteractive({ useHandCursor: true })
         .on('pointerover', () => { this.idx = i; this.refresh(); })
         .on('pointerdown', () => { this.idx = i; this.refresh(); it.act(); }),
     );
-    this.add.text(GAME_W / 2, 476, 'Your progress saves automatically.', { fontFamily: FONT_UI, fontSize: '15px', color: '#7a7088' }).setOrigin(0.5);
+    this.add.text(GAME_W / 2, 492, 'Your progress saves automatically.', { fontFamily: FONT_UI, fontSize: '15px', color: '#7a7088' }).setOrigin(0.5);
     this.refresh();
     Controls.clear();
     Controls.navQueue.length = 0;
@@ -62,7 +63,7 @@ export class PauseScene extends Phaser.Scene {
     if (this.from) this.scene.resume(this.from);
   }
 
-  private open(key: 'Sheet' | 'Codex' | 'Bag') {
+  private open(key: 'Sheet' | 'Codex' | 'Bag' | 'Settings') {
     Sfx.select();
     openOverlay(this, key);
   }

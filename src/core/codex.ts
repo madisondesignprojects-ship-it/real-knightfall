@@ -31,7 +31,7 @@ export const CodexState = {
 };
 
 /** Pause `from`, open an overlay scene on top, and resume `from` when it closes. */
-export function openOverlay(from: Phaser.Scene, key: 'Sheet' | 'Codex' | 'Pause' | 'Bag', data: Record<string, unknown> = {}) {
+export function openOverlay(from: Phaser.Scene, key: 'Sheet' | 'Codex' | 'Pause' | 'Bag' | 'Settings', data: Record<string, unknown> = {}) {
   from.scene.pause();
   from.scene.launch(key, { from: from.scene.key, ...data });
   from.scene.bringToTop(key);

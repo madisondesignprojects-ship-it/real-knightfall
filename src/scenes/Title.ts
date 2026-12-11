@@ -22,7 +22,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create() {
-    Music.stop();
+    Music.area('title');
     this.ready = false;
     this.idx = 0;
     const ui = UIScene.get(this);
@@ -51,7 +51,7 @@ export class TitleScene extends Phaser.Scene {
 
     const hasSave = Save.load() !== null && Save.data.checkpoint !== 'ch1_bedroom_morning';
     this.hasSave = hasSave;
-    this.labels = hasSave ? ['Continue', 'New story', 'World Codex'] : ['Begin', 'World Codex'];
+    this.labels = hasSave ? ['Continue', 'New story', 'Settings'] : ['Begin', 'Settings'];
     this.options = this.labels.map((l, i) =>
       this.add.text(GAME_W / 2, 366 + i * 44, l, { fontFamily: FONT_UI, fontSize: '28px', color: COLORS.paper }).setOrigin(0.5).setAlpha(0).setInteractive({ useHandCursor: true })
         .on('pointerdown', () => { this.idx = i; this.refresh(); this.choose(hasSave); }),
@@ -74,7 +74,7 @@ export class TitleScene extends Phaser.Scene {
     if (this.idx === this.labels.length - 1) {
       Sfx.select();
       this.events.once('resume', () => { Controls.clear(); Controls.navQueue.length = 0; });
-      openOverlay(this, 'Codex');
+      openOverlay(this, 'Settings');
       return;
     }
     this.ready = false;
@@ -96,7 +96,6 @@ export class TitleScene extends Phaser.Scene {
       this.refresh();
       return;
     }
-    if (Controls.key('KeyB')) { this.idx = this.labels.length - 1; this.refresh(); this.choose(hasSave); return; }
     if (Controls.action()) this.choose(hasSave);
   }
 }

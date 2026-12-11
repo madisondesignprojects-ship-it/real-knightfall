@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Controls } from '../core/controls';
 import { Sfx } from '../core/audio';
-import { Recorded } from '../core/audiofiles';
+import { Music, Recorded } from '../core/audiofiles';
 import { COLORS, FONT_TITLE, FONT_UI, GAME_H, GAME_W } from '../core/constants';
 import { Save } from '../core/save';
 import { HOUSES, houseById, type HouseId } from '../core/houses';
@@ -13,12 +13,13 @@ import { grade } from '../fx/hd2d';
 import { UIScene } from '../systems/ui';
 import { progress } from '../systems/progress';
 import { Coin, bump, deed, world } from '../systems/world';
+import { notifyStanding } from '../systems/notify';
+import { KNIGHT, TOURNEY } from '../core/names';
 
 /**
  * Round 5: jousting at the summer tourney (script: "Jousting and tourneys", summer is tourney season).
  * Three passes down the tilt. A marker swings across your lance aim; strike as it crosses the
  * centre of the rival's shield. Centre = 3 points (and maybe an unhorsing), edge = 1, miss = 0.
- * Scoring, prize and entry fee are PLACEHOLDERS (CODEX_TBD).
  */
 export class JoustScene extends Phaser.Scene {
   private rival!: HouseId;
@@ -34,6 +35,7 @@ export class JoustScene extends Phaser.Scene {
   constructor() { super('Joust'); }
 
   create() {
+    Music.area('tourney');
     const hero = Save.data.hero!;
     const b = BIOMES[hero.house];
     const ui = UIScene.get(this);
@@ -79,7 +81,6 @@ export class JoustScene extends Phaser.Scene {
     this.marker = this.add.rectangle(280, 501, 4, 24, 0xffffff).setDepth(11);
     this.log = this.add.text(GAME_W / 2, 30, '', { fontFamily: FONT_UI, fontSize: '20px', color: COLORS.paper, backgroundColor: '#15121fcc', padding: { x: 12, y: 6 }, align: 'center', wordWrap: { width: 760 } }).setOrigin(0.5, 0).setDepth(10);
     this.scoreTxt = this.add.text(40, 466, '', { fontFamily: FONT_UI, fontSize: '18px', color: COLORS.paper }).setDepth(11);
-    this.add.text(GAME_W - 24, 12, 'Tourney rules, prize & fee: placeholders (TBD)', { fontFamily: FONT_UI, fontSize: '12px', color: '#a89cb8' }).setOrigin(1, 0).setDepth(10);
     grade(this, 'afternoon', { tilt: 0.25, bloom: 0.3 });
     this.cameras.main.fadeIn(600, 0, 0, 0);
     this.run();
@@ -90,11 +91,11 @@ export class JoustScene extends Phaser.Scene {
 
   private wait(ms: number) { return new Promise<void>((r) => this.time.delayedCall(ms, r)); }
   private say(t: string, ms = 1200) { this.log.setText(t); return this.wait(ms); }
-  private score() { this.scoreTxt.setText(`You ${this.me}  ·  ${houseById(this.rival).name} knight ${this.them}`); }
+  private score() { this.scoreTxt.setText(`You ${this.me}  ·  ${KNIGHT[this.rival]} ${this.them}`); }
 
   private async run() {
     this.score();
-    await this.say(`The summer tourney. Your rival rides for ${houseById(this.rival).name}. Three passes: strike when the marker crosses the gold.`, 2400);
+    await this.say(`${TOURNEY[0].toUpperCase() + TOURNEY.slice(1)}. Your rival: ${KNIGHT[this.rival]} of ${houseById(this.rival).name}. Three passes: strike as the marker crosses the gold.`, 2400);
     for (let pass = 1; pass <= 3; pass++) {
       const r = await this.pass(pass);
       if (r === 'unhorsed') { this.me += 10; break; }
@@ -161,7 +162,7 @@ export class JoustScene extends Phaser.Scene {
     const own = Save.data.hero!.house;
     const t = this.add.text(GAME_W / 2, 200, won ? 'Champion' : tie ? 'A Draw' : 'Defeated', { fontFamily: FONT_TITLE, fontSize: '56px', color: won ? '#ffe8a8' : '#d8c8c8', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5).setDepth(20);
     if (won) {
-      Coin.add(40); bump('tourneyWins'); deed(own, 5, 'tourney'); Sfx.chime();
+      Coin.add(40); bump('tourneyWins'); notifyStanding(this, deed(own, 5, 'tourney'), 'Champion of the Midsummer Tilt'); Sfx.chime();
       await this.say(`The crowd roars. Prize: 40 ${Coin.name}, and +5 standing with ${houseById(own).name}.`, 2400);
     } else if (tie) await this.say('Honours even. The heralds call it a draw. (Entry fee kept.)', 2000);
     else await this.say('The crowd cheers your rival. There is always next summer.', 2000);

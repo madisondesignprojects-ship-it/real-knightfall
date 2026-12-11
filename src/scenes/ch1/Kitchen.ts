@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { Music } from '../../core/audiofiles';
 import { RoomScene } from '../../systems/room';
 import { FRAME } from '../../art/characters';
 import { Sfx } from '../../core/audio';
@@ -20,6 +21,7 @@ export class KitchenScene extends RoomScene {
   }
 
   create() {
+    Music.area('home');
     const morning = this.phase === 'morning';
     this.world = { w: 240, h: 150 };
     this.bounds = new Phaser.Geom.Rectangle(8, 56, 224, 86);
@@ -40,7 +42,7 @@ export class KitchenScene extends RoomScene {
     }).setDepth(9002) : null;
 
     this.mom = this.add.sprite(110, 72, 'mom', FRAME.down).setOrigin(0.5, 1).setDepth(72);
-    this.add.image(110, 71, 'shadow').setDepth(71);
+    this.add.image(110, 71, 'foot_shadow').setDepth(71);
     if (morning) this.mom.setFrame(FRAME.up);
 
     const fromStairs = morning;

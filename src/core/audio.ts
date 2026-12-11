@@ -1,4 +1,5 @@
 /** Tiny synthesized sound kit (no audio files, no licences to worry about). */
+import { Settings } from './settings';
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
@@ -11,7 +12,8 @@ export function unlockAudio() {
   try {
     ctx = new AudioContext();
     master = ctx.createGain();
-    master.gain.value = 0.5;
+    master.gain.value = 0.5 * Settings.sfxVol() / 0.64;
+    Settings.onChange(() => { if (master) master.gain.value = 0.5 * Settings.sfxVol() / 0.64; });
     master.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);

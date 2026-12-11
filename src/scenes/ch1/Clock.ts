@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { Music } from '../../core/audiofiles';
 import { Sfx } from '../../core/audio';
 import { Save } from '../../core/save';
 import { ZOOM } from '../../core/constants';
@@ -12,6 +13,7 @@ export class ClockScene extends Phaser.Scene {
   }
 
   create() {
+    Music.area('book');
     const ui = UIScene.get(this);
     const cam = this.cameras.main;
     cam.setZoom(ZOOM).centerOn(160, 90).setRoundPixels(true);

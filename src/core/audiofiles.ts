@@ -3,6 +3,7 @@
  * audio-licenses/LICENSES.md. Each recorded effect falls back to the synthesized kit
  * in audio.ts while it is still loading or if it fails to load.
  */
+import { Settings } from './settings';
 let ctx: AudioContext | null = null;
 const buffers = new Map<string, AudioBuffer>();
 const FILES: Record<string, string> = {
@@ -10,7 +11,6 @@ const FILES: Record<string, string> = {
   hit: 'metal-small1', hit2: 'metal-small2',
   coin: 'coin', coin2: 'coin2',
   draw: 'sword-unsheathe', cloth: 'cloth',
-  music: 'medieval_theme',
 };
 let started = false;
 
@@ -38,7 +38,7 @@ export const Recorded = {
     s.buffer = b;
     s.playbackRate.value = rate;
     const g = c.createGain();
-    g.gain.value = vol;
+    g.gain.value = vol * Settings.sfxVol() / 0.64;
     s.connect(g).connect(c.destination);
     s.start();
     return true;
@@ -48,45 +48,83 @@ export const Recorded = {
   },
 };
 
-// ---------- background music ----------
-let music: AudioBufferSourceNode | null = null;
-let musicGain: GainNode | null = null;
-let wanted = false;
-let retry: number | null = null;
+// ---------- background music (Round 6) ----------
+/**
+ * Per-area playlists of CC0 tracks (credits in audio-licenses/LICENSES.md). Each track plays
+ * once, then there is a stretch of silence (20-45 s) before a different track, so no single
+ * loop wears thin. Changing area crossfades. Volume comes from Settings.
+ */
+export type Area = 'title' | 'home' | 'book' | 'homeland' | 'battle' | 'prison' | 'tourney';
+const AREAS: Record<Area, { tracks: string[]; loop?: boolean; gap?: [number, number] }> = {
+  title: { tracks: ['m_egypt'] },
+  home: { tracks: ['m_town'], gap: [25, 50] },
+  book: { tracks: ['m_egypt', 'm_dungeon'] },
+  homeland: { tracks: ['m_caravan', 'm_hyoshi', 'm_undesert', 'm_negev_desert', 'medieval_theme'] },
+  battle: { tracks: ['m_negev_fight'], loop: true },
+  prison: { tracks: ['m_dungeon'], gap: [10, 20] },
+  tourney: { tracks: ['m_inn'], loop: true },
+};
+const BASE_VOL = 0.42;
+let cur: { src: AudioBufferSourceNode; gain: GainNode; key: string } | null = null;
+let area: Area | null = null;
+let last = '';
+let timer: number | null = null;
+const loading = new Map<string, Promise<AudioBuffer | null>>();
+
+function load(key: string): Promise<AudioBuffer | null> {
+  const c = ensure();
+  if (!c) return Promise.resolve(null);
+  if (buffers.has(key)) return Promise.resolve(buffers.get(key)!);
+  if (!loading.has(key)) loading.set(key, fetch(`audio/${key}.ogg`).then((r) => r.arrayBuffer()).then((a) => c.decodeAudioData(a)).then((b) => { buffers.set(key, b); return b; }).catch(() => null));
+  return loading.get(key)!;
+}
+function fadeOut(secs = 1.5) {
+  const c = ctx, m = cur;
+  cur = null;
+  if (!c || !m) return;
+  m.gain.gain.cancelScheduledValues(c.currentTime);
+  m.gain.gain.setValueAtTime(Math.max(0.0001, m.gain.gain.value), c.currentTime);
+  m.gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + secs);
+  window.setTimeout(() => { try { m.src.stop(); } catch { /* stopped */ } }, secs * 1000 + 100);
+}
+function clearTimer() { if (timer !== null) { clearTimeout(timer); timer = null; } }
+
+async function playNext(a: Area) {
+  clearTimer();
+  const def = AREAS[a];
+  const pool = def.tracks.length > 1 ? def.tracks.filter((t) => t !== last) : def.tracks;
+  const key = pool[Math.floor(Math.random() * pool.length)];
+  const b = await load(key);
+  const c = ctx;
+  if (!b || !c || area !== a) return;
+  fadeOut(2.5);
+  const src = c.createBufferSource();
+  src.buffer = b; src.loop = !!def.loop;
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(0.0001, c.currentTime);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, BASE_VOL * Settings.musicVol()), c.currentTime + 3);
+  src.connect(gain).connect(c.destination);
+  src.start();
+  cur = { src, gain, key }; last = key;
+  if (!def.loop) {
+    const [g0, g1] = def.gap ?? [20, 45];
+    src.onended = () => { if (cur?.src !== src) return; cur = null; timer = window.setTimeout(() => { if (area === a) void playNext(a); }, (g0 + Math.random() * (g1 - g0)) * 1000); };
+  }
+}
+
+Settings.onChange(() => { if (cur && ctx) cur.gain.gain.setTargetAtTime(Math.max(0.0001, BASE_VOL * Settings.musicVol()), ctx.currentTime, 0.1); });
 
 export const Music = {
-  get muted() {
-    try { return localStorage.getItem('knightfall.music') === 'off'; } catch { return false; }
+  get muted() { return Settings.get().music === 0; },
+  toggle() { Settings.set('music', this.muted ? 0.7 : 0); if (this.muted) fadeOut(0.6); else if (area) { const a = area; area = null; this.area(a); } return !this.muted; },
+  /** Switch to an area's playlist (no-op if already playing it). */
+  area(a: Area) {
+    if (area === a && (cur || timer !== null)) return;
+    area = a;
+    if (!ensure()) return;
+    void playNext(a);
   },
-  toggle() {
-    const off = !this.muted;
-    try { localStorage.setItem('knightfall.music', off ? 'off' : 'on'); } catch { /* ignore */ }
-    if (off) this.stop(); else if (wanted) this.start();
-    return !off;
-  },
-  start() {
-    wanted = true;
-    const c = ensure();
-    if (!c || music || this.muted) return;
-    const b = buffers.get('music');
-    if (!b) { if (retry === null) retry = window.setTimeout(() => { retry = null; if (wanted) this.start(); }, 1500); return; }
-    music = c.createBufferSource();
-    music.buffer = b;
-    music.loop = true;
-    musicGain = c.createGain();
-    musicGain.gain.setValueAtTime(0.0001, c.currentTime);
-    musicGain.gain.exponentialRampToValueAtTime(0.32, c.currentTime + 3);
-    music.connect(musicGain).connect(c.destination);
-    music.start();
-  },
-  stop() {
-    wanted = false;
-    const c = ctx, m = music, g = musicGain;
-    music = null; musicGain = null;
-    if (!c || !m || !g) return;
-    g.gain.cancelScheduledValues(c.currentTime);
-    g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), c.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 1.2);
-    window.setTimeout(() => { try { m.stop(); } catch { /* already stopped */ } }, 1300);
-  },
+  /** Back-compat: the homeland playlist. */
+  start() { this.area('homeland'); },
+  stop() { area = null; clearTimer(); fadeOut(1.2); },
 };

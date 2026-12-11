@@ -71,11 +71,12 @@ export function makeTextures(scene: Phaser.Scene) {
     p.ctx.moveTo(4, 0); p.ctx.lineTo(36, 0); p.ctx.lineTo(60, 80); p.ctx.lineTo(24, 80);
     p.ctx.fill();
   });
-  paint(scene, 'shadow', 14, 4, (p) => {
-    p.ctx.fillStyle = 'rgba(20,10,30,0.35)';
-    p.ctx.beginPath();
-    p.ctx.ellipse(7, 2, 7, 2, 0, 0, Math.PI * 2);
-    p.ctx.fill();
+  // Round 6: soft contact shadow under feet (was named 'shadow' and got overwritten by the
+  // shadow-figure character texture, which drew ghostly figures at everyone's feet).
+  paint(scene, 'foot_shadow', 16, 6, (p) => {
+    const g = p.ctx.createRadialGradient(8, 3, 0, 8, 3, 8);
+    g.addColorStop(0, 'rgba(14,8,24,0.55)'); g.addColorStop(0.6, 'rgba(14,8,24,0.32)'); g.addColorStop(1, 'rgba(14,8,24,0)');
+    p.ctx.save(); p.ctx.scale(1, 6 / 16); p.ctx.fillStyle = g; p.ctx.fillRect(0, 0, 16, 16); p.ctx.restore();
   });
   // interaction bubble
   paint(scene, 'hint', 13, 15, (p) => {
@@ -377,7 +378,7 @@ export function makeTextures(scene: Phaser.Scene) {
     c.drawImage(scene.textures.get('house').getSourceImage() as CanvasImageSource, 0, oy);
   });
   paint(scene, 'tree', 44, 70, (p) => {
-    p.rect(19, 40, 6, 30, OUT); p.rect(20, 40, 4, 30, '#6a4a30'); p.rect(20, 40, 1, 30, '#7a5a3a');
+    p.rect(19, 30, 6, 40, OUT); p.rect(20, 30, 4, 40, '#6a4a30'); p.rect(20, 30, 1, 40, '#7a5a3a'); p.rect(17, 67, 10, 3, OUT); p.rect(18, 67, 8, 2, '#6a4a30');
     const blobs: [number, number, number, string][] = [[22, 26, 18, OUT], [22, 26, 17, '#3e7a42'], [14, 30, 10, '#3e7a42'], [30, 30, 10, '#3e7a42'], [20, 20, 11, '#4e8e4e'], [16, 16, 6, '#62a25a'], [28, 24, 6, '#5a9a52']];
     for (const [x, y, rr, c] of blobs) p.circle(x, y, rr, c);
   });
