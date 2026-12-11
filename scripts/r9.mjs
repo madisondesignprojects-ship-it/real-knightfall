@@ -1,0 +1,51 @@
+import { chromium } from 'playwright-core';
+const BASE = process.env.BASE_URL || 'http://localhost:4174/';
+const OUT = '/workspace/knightfall/shots/live/';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
+const pg = await b.newPage({ viewport: { width: 1280, height: 720 } });
+const errors = [];
+pg.on('pageerror', (e) => errors.push(String(e)));
+pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const press = async (k, hold = 160) => { await pg.keyboard.down(k); await sleep(hold); await pg.keyboard.up(k); await sleep(90); };
+const kf = (e) => pg.evaluate(`window.__kf && (${e})`);
+const H = `window.__kf.game.scene.getScene('Homeland')`;
+const waitScene = async (n, s = 30) => { for (let i = 0; i < s * 2; i++) { if (((await kf('window.__kf.scene()')) || []).includes(n)) return true; await sleep(500); } return false; };
+const lines = async () => { for (let i = 0; i < 30; i++) { if (!(await kf('window.__kf.talking()'))) return; if ((await kf(`window.__kf.game.scene.getScene('UI').pending?.kind`)) === 'choose') return; await press('Enter'); await sleep(300); } };
+const S = (n) => `window.__kf.game.scene.getScene('${n}')`;
+const pend = () => kf(`window.__kf.game.scene.getScene('UI').pending?.kind`);
+const core = { dex: 10, faith: 10, occult: 10, brawn: 10, luck: 10, vigor: 10, int: 10, poise: 10 };
+const side = { speech: 6, pickpocket: 5, sneak: 5, ranged: 5, alchemy: 5, enchanting: 5, move: 5 };
+await pg.goto(BASE);
+await pg.evaluate(([core, side]) => localStorage.setItem('knightfall.save.v1', JSON.stringify({ v: 1, checkpoint: 'ch3_homeland', flags: { fieldWon: true }, savedAt: 1, t: { min: 2 * 1440 + 10 * 60 }, hero: { body: 'girl', hair: 1, hairColor: 2, eyes: 0, eyeColor: 1, house: 'embera', name: 'Rowan' }, prog: { level: 4, xp: 0, statPoints: 0, perkPoints: 1, core, side, stars: ['root'], equipped: 'shortsword' }, w: { coin: 60, inv: { tonic: 1, shortsword: 1 }, weapon: 'shortsword', armor: null, standing: { baylor: 40, chosen: 50, embera: 72, mithius: 50, sisaliss: 50, walton: 50 }, mem: { arrived: 1, metElder: 1, roadWins: 1, elderReward: 1, justice: 1, trust: 65 }, companion: true, fine: 0, sv: 2, horse: { owned: true, coat: 1, riding: false } } })), [core, side]);
+await pg.reload(); await sleep(Number(process.env.LOADWAIT || 9000)); await press('Enter'); await sleep(1500); await press('Enter');
+console.log('homeland', await waitScene('Homeland'));
+await sleep(3000); await lines();
+console.log('objective', await kf(`${S('UI')}.objText?.text ?? ''`));
+await kf(`void ${S('Homeland')}.run(() => ${S('Homeland')}.roadPost())`); await sleep(800); await lines(); await press('Enter');
+console.log('map', await waitScene('WorldMap', 10)); await sleep(1500);
+await pg.screenshot({ path: OUT + 'r9_map.png' });
+// travel for real once (to the Embera village = here? pick Mithius village), answering any road event
+await kf(`(${S('WorldMap')}.sel = ${S('WorldMap')}.places.findIndex(p => p.house==='mithius' && p.kind==='land'), ${S('WorldMap')}.refresh())`); await sleep(300);
+await press('Enter'); await sleep(2500);
+for (let i = 0; i < 8; i++) { if (((await kf('window.__kf.scene()')) || []).includes('Homeland')) break; if (await pend()) await press('Enter'); else await press('Enter'); await sleep(900); }
+console.log('in mithius', await waitScene('Homeland', 15), 'land', (await kf('window.__kf.save()')).w.mem.landAt, 'scenes', JSON.stringify(await kf('window.__kf.scene()')));
+await sleep(3000); await lines(); await sleep(500);
+await pg.screenshot({ path: OUT + 'r9_foreign_land.png' });
+// back to the map, then straight to your own capital
+await kf(`void ${S('Homeland')}.run(() => ${S('Homeland')}.roadPost())`); await sleep(800); await lines(); await press('Enter');
+await waitScene('WorldMap', 10); await sleep(1200);
+await kf(`${S('WorldMap')}.leave({house:'embera', kind:'cap'})`);
+console.log('capital', await waitScene('Capital', 15)); await sleep(5000); await lines(); await sleep(600);
+await kf(`${S('Capital')}.player.setPosition(250, 132)`); await sleep(800);
+await pg.screenshot({ path: OUT + 'r9_capital.png' });
+await kf(`void ${S('Capital')}.run(() => ${S('Capital')}.pickpocket())`); await sleep(700); await press('ArrowDown'); await press('ArrowDown'); await press('Enter'); await sleep(600); await lines();
+await kf(`void ${S('Capital')}.run(() => ${S('Capital')}.audience())`); await sleep(2500);
+for (let i = 0; i < 25; i++) { if ((await pend()) === 'choose') break; await press('Enter'); await sleep(500); }
+await sleep(600);
+await pg.screenshot({ path: OUT + 'r9_audience.png' });
+await press('Enter'); await sleep(800); await lines(); await sleep(800);
+const m = (await kf('window.__kf.save()')).w.mem;
+console.log('oath', m.ch4_oath, 'envoyTo', m.envoyTo, 'audience', m.ch4_audience, 'standing', JSON.stringify((await kf('window.__kf.save()')).w.standing));
+console.log('errors', JSON.stringify(errors));
+await b.close();

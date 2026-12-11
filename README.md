@@ -106,3 +106,10 @@ Everything here that the scripts leave open is a labelled placeholder and is lis
 - Your house's constellation glows, its first star is lit free and its stars cost one point less. Skills grow by use; every 5 skill levels and every character level give a perk point. Old saves migrate (the Heavy Star becomes Two-Handed Grip, the Shackle Star moves to the Shadow, plain stat stars refund their point).
 - Bows fire arrows (Bundle of Arrows at the merchant), Volley command, herb patches in the village, on the road and in the wilds, brewing at the herbalist's still or a campfire (Healing Draught, Ox Draught, Poison Vial, Fire Flask).
 - Round 7 fixes: a villager taken in the Chain Trade is gone from the lane for the day; Hollow lantern posts are visible.
+
+## Round 9: Chapter 4 and the world map
+
+- **Chapter 4 (`src/scenes/ch4/Capital.ts`)**: once your road is safe, the road post at the west end of your village opens the map. Ride to your house's capital (Durrah, Sesh'varin, Aurelion, Emberhold, Nocthaven or Lumen): city gate and captain, market stall, street singer, a beggar child, a town crier, a wishing fountain, a pickpocket to catch or let go, and the keep with its throne. The audience reacts to standing, kind/dark deeds, chains vs justice, and Elowen's trust, and ends in a choice: swear fealty and carry a sealed letter to a rival capital, ask leave to take Elowen home first, or refuse.
+- **World map (`src/scenes/ch4/WorldMap.ts`, `src/systems/travel.ts`)**: an illustrated parchment map of all six lands and capitals with roads. Travel costs game hours (a horse halves them) and may bring a road event (pilgrim, Baylor/Sisaliss caravan quarrel, Red Hand ambush battle, campfire herbs). The Greyfall stays fog.
+- **Other lands**: the homeland scene now runs in "visitor mode" for any house: its biome, its music (`land_*`), its village, merchant, and a guard who greets you by standing (and the Baylor/Sisaliss rivalry). Other rulers receive you only at standing 70+; envoy letters are delivered to the gate captain.
+- Codex: The Six Capitals, The World Map.

@@ -359,6 +359,17 @@ const r5: Entry[] = [
     body: ['In summer a herald stands on the road. Pay the entry fee and ride three passes down the tilt against a knight of another house. Strike as the marker crosses the gold: centre hits score 3 and may unhorse, edge hits score 1. Dex steadies your aim.', 'Win: 40 coin and +5 standing with your own house.'],
     tbd: ['Tourney rules, dates, rivals and rewards.', 'Melee and archery events.', 'Trial by combat (scheduled, not on the spot).'],
     placeholderNote: 'The herald, the rival, the fee, scoring and prize are build placeholders.',
+  }),  L('lands', 'r9_capitals', {
+    name: 'The Six Capitals', sub: 'Chapter 4 · placeholder cities', icon: 'ic_summer', status: 'partial', unlock: 'flag:fieldWon', hint: 'Reached after the opening battle.',
+    body: ['Durrah (Baylor, the High Warlord), Sesh’varin (Sisaliss, the Serpent Council), Aurelion (Walton, the Merchant Prince), Emberhold (Embera, the Flame-Warden), Nocthaven (Mithius, the Shade Conclave), Lumen (Chosen, the High Hierophant).', 'Chapter 4: once your own road is safe, take the road post at the west end of your village and ride to your capital. Walk the market, the fountain and the keep, then kneel before your ruler.', 'The ruler remembers your standing, your deeds (kind or dark, chains or justice) and how Elowen looks at you. Swear fealty and carry a sealed letter to a rival capital, ask leave to take Elowen home first, or refuse the throne.', 'Other houses’ rulers only receive you at standing 70 or more.'],
+    tbd: ['What the sealed letter says.', 'Where Elowen’s home is.', 'Full districts, quests and courts for each capital.'],
+    placeholderNote: 'City layouts, rulers’ words and every number are build placeholders.',
+  }),
+  L('lands', 'r9_map', {
+    name: 'The World Map', sub: 'Travel between the six lands · placeholder', icon: 'ic_boot', status: 'partial', unlock: 'flag:fieldWon', hint: 'Reached after the opening battle.',
+    body: ['Each land has a village and a capital, joined by royal roads. Travel takes hours of game time; a horse halves it.', 'The road is not empty: pilgrims, quarrelling Baylor and Sisaliss caravans, campfires with herbs, and ambushes by the Red Hand.', 'Each foreign village has its own biome, music, merchant and a guard who judges you by your standing there. Baylor and Sisaliss do not forget whose sigil you wear.', 'The north-east edge of the map is fog. Nobody maps it.'],
+    tbd: ['Real travel times and road events.', 'The full homelands of the other five houses.'],
+    placeholderNote: 'Distances, times and events are build placeholders.',
   }),
 ];
 

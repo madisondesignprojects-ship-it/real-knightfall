@@ -1,0 +1,273 @@
+import Phaser from 'phaser';
+import { RoomScene } from '../../systems/room';
+import { Sfx } from '../../core/audio';
+import { Music } from '../../core/audiofiles';
+import { Save } from '../../core/save';
+import { ZOOM } from '../../core/constants';
+import { HOUSES, houseById, type HouseId } from '../../core/houses';
+import { FOLK, GIRL, BANDITS } from '../../core/names';
+import { FRAME } from '../../art/characters';
+import { heroTexture } from '../../art/hero';
+import { BIOMES, makeHomeland } from '../../art/homeland';
+import { makeNpcs } from '../../art/npcs';
+import { sigilKey } from '../../art/sigils';
+import { ambient, dust, grade, light, parallax, soften } from '../../fx/hd2d';
+import { Coin, deed, recall, remember, standingLabel, world } from '../../systems/world';
+import { notifyStanding } from '../../systems/notify';
+import { markDeed, sky } from '../../systems/sky';
+import { changeTrust, trust, trustLabel } from '../../systems/crime';
+import { ownHouse, setCapital } from '../../systems/travel';
+import { Controls } from '../../core/controls';
+import { openOverlay } from '../../core/codex';
+
+const CW = 900; // capital world width
+/** What each capital is like, in a line or two (placeholders built from the script's biomes). */
+const CITY: Record<HouseId, { gate: string; crier: string; fountain: string; throne: string }> = {
+  baylor: { gate: 'Red sandstone walls, hot to the touch. Bear banners snap in the dry wind.', crier: '“Hear ye! The High Warlord forbids all trade with Sisaliss silk-sellers until the next moon!”', fountain: 'A deep cistern, rare as gold in the desert. Coins glitter on the bottom.', throne: 'a throne of red stone carved like a sleeping bear' },
+  sisaliss: { gate: 'Long earthen walls, overgrown with grass that whispers when no wind blows.', crier: '“The Council reminds all citizens: a Baylor bear is not a pet, it is a warning.”', fountain: 'A pool ringed with serpents of green bronze.', throne: 'a ring of seven seats, coiled like a sleeping snake' },
+  walton: { gate: 'White walls and a gilded gate. Ships’ bells ring from the harbour.', crier: '“Tariffs on grain are lowered by the Merchant Prince’s grace! Buy, buy, buy!”', fountain: 'A marble fountain shaped like a coin standing on its edge.', throne: 'a chair of gold leaf that is really a counting-desk' },
+  embera: { gate: 'Black stone walls under snow. Braziers burn on every tower.', crier: '“The Flame-Warden asks every household to keep one fire lit tonight. Every household.”', fountain: 'A well that never freezes. Steam curls off the water.', throne: 'a seat of black iron before a fire that has never gone out' },
+  mithius: { gate: 'Gothic arches, and stairs that go down further than they go up.', crier: '“Curfew at the ninth bell. Those who walk after it… will be noted.”', fountain: 'A dark pool. Your reflection takes a moment too long to follow you.', throne: 'five hooded seats around a table of black glass' },
+  chosen: { gate: 'Sun-white walls and a gate of carved driftwood. Gulls wheel over temple domes.', crier: '“The High Hierophant has seen a sign in the stars! Pilgrims, gather at dawn!”', fountain: 'A fountain of seawater, warm, with tiny silver fish.', throne: 'a high seat of white coral under an eight-pointed star' },
+};
+
+/** Round 9, Chapter 4: a walkable capital and an audience with its ruler. */
+export class CapitalScene extends RoomScene {
+  private house!: HouseId;
+  private own = false;
+  private girl?: Phaser.GameObjects.Sprite;
+  private trail: { x: number; y: number }[] = [];
+  private thief?: Phaser.GameObjects.Sprite;
+
+  constructor() { super('Capital'); }
+
+  init(data: { house?: HouseId }) { if (data.house) setCapital(data.house); this.house = data.house ?? ownHouse(); this.trail = []; }
+
+  create() {
+    const hero = Save.data.hero!;
+    this.own = this.house === hero.house;
+    const b = BIOMES[this.house], h = houseById(this.house), F = FOLK[this.house];
+    const col = Phaser.Display.Color.HexStringToColor(h.main).color;
+    this.ui.clearObjective();
+    makeHomeland(this, b);
+    makeNpcs(this, this.house);
+    heroTexture(this, hero, 'hero');
+    this.world = { w: CW, h: 180 };
+    this.bounds = new Phaser.Geom.Rectangle(4, 104, CW - 8, 46);
+    const cam = this.cameras.main;
+    cam.setZoom(ZOOM);
+    parallax(this.add.image(0, 0, 'hl_sky').setOrigin(0).setDepth(-300), 0, 0, 0, cam);
+    parallax(light(this, 0, 0, 1.6, b.sun, 0.7).setDepth(-290), 0.04, 230, 34, cam);
+    soften(parallax(this.add.image(0, 0, 'hl_far').setOrigin(0).setDepth(-280), 0.12, -20, 0, cam), 1.6);
+    this.add.image(0, 90, 'hl_ground').setOrigin(0).setDepth(-200);
+    this.add.image(640, 90, 'hl_ground').setOrigin(0).setDepth(-200);
+
+    // city wall along the back, with towers and banners
+    const g = this.add.graphics().setDepth(-120);
+    const wall = Phaser.Display.Color.HexStringToColor(b.wall).color, trim = Phaser.Display.Color.HexStringToColor(b.trim).color;
+    g.fillStyle(Phaser.Display.Color.IntegerToColor(wall).darken(18).color, 1).fillRect(0, 56, CW, 46);
+    for (let x = 0; x < CW; x += 8) g.fillRect(x, 52, 5, 4);
+    for (const x of [0, 160, 330, 500]) { g.fillStyle(Phaser.Display.Color.IntegerToColor(wall).darken(8).color, 1).fillRect(x, 34, 26, 68); g.fillStyle(trim, 1).fillRect(x - 2, 30, 30, 5); }
+    // paving
+    for (let i = 0; i < 160; i++) this.add.rectangle((i * 47) % CW, 104 + ((i * 29) % 46), 6, 1, trim, 0.18).setDepth(-150);
+    // the keep at the east end
+    g.fillStyle(Phaser.Display.Color.IntegerToColor(wall).darken(4).color, 1).fillRect(640, 6, 250, 96);
+    g.fillStyle(trim, 1).fillRect(636, 2, 258, 6);
+    for (let x = 640; x < 890; x += 12) g.fillRect(x, -4, 7, 8);
+    g.fillStyle(0x1a1220, 1).fillRect(745, 56, 40, 46).fillCircle(765, 56, 20);
+    g.fillStyle(0xffc070, 0.25).fillRect(749, 60, 32, 42);
+    for (const x of [670, 860]) { g.fillStyle(0x2a2030, 1).fillRect(x, 30, 10, 18); g.fillStyle(0xffc060, 0.6).fillRect(x + 2, 32, 6, 14); }
+    for (const x of [44, 190, 360, 530, 700, 830]) {
+      this.add.rectangle(x, 44, 14, 26, col).setOrigin(0.5, 0).setDepth(-110);
+      this.add.image(x, 57, sigilKey(this.house)).setDisplaySize(10, 12).setDepth(-109);
+      this.tweens.add({ targets: this.add.rectangle(x, 70, 14, 3, col).setOrigin(0.5, 0).setDepth(-110), scaleX: 0.8, duration: 900 + x, yoyo: true, repeat: -1 });
+    }
+    // the gate (west)
+    g.fillStyle(0x1a1220, 1).fillRect(70, 62, 30, 40).fillCircle(85, 62, 15);
+    this.add.text(85, 40, F.capital, { fontFamily: 'Cinzel, serif', fontSize: '7px', color: '#f8e8c0', stroke: '#1a1220', strokeThickness: 2, resolution: 4 }).setOrigin(0.5).setDepth(-100);
+    // market: houses, stalls, fountain, lanterns
+    for (const [x, v] of [[150, 0], [230, 1], [420, 0], [560, 1]] as const) { this.add.image(x, 102, `hl_cottage${v}`).setOrigin(0.5, 1).setDepth(102); this.wall(x - 24, 92, 48, 10); light(this, x - 14, 82, 0.18, 0xffc060, 0.5, 0.1); }
+    for (const x of [300, 360, 480]) { this.add.image(x, 108, 'hl_stall').setOrigin(0.5, 1).setDepth(108).setTint(x === 360 ? 0xffe0c0 : 0xffffff); this.wall(x - 22, 100, 44, 8); }
+    this.add.image(268, 136, 'hl_well').setOrigin(0.5, 1).setDepth(136).setScale(1.3).setTint(0xd8e8ff); this.wall(254, 128, 28, 7);
+    this.add.particles(268, 112, 'dot', { speedY: { min: -14, max: -8 }, speedX: { min: -5, max: 5 }, gravityY: 30, lifespan: 900, frequency: 70, tint: 0xbfe0ff, alpha: { start: 0.8, end: 0 } }).setDepth(137);
+    for (const x of [120, 330, 450, 600, 720, 810]) { this.add.image(x, 106, 'hl_lantern').setOrigin(0.5, 1).setDepth(106); light(this, x, 74, 0.35, 0xffb050, 0.55, 0.15); }
+    // throne dais and braziers
+    g.fillStyle(trim, 1).fillRect(790, 96, 90, 8);
+    this.add.rectangle(835, 70, 30, 30, col).setDepth(-100);
+    this.add.image(835, 70, sigilKey(this.house)).setDisplaySize(20, 24).setDepth(-99);
+    for (const x of [796, 874]) { this.add.image(x, 120, 'hl_fire').setOrigin(0.5, 1).setDepth(120).setScale(0.7); light(this, x, 110, 0.7, 0xff8030, 0.6, 0.3); this.wall(x - 4, 116, 8, 4); }
+
+    // ---- people ----
+    const npc = (key: string, x: number, y: number, side = false, flip = false) => {
+      this.add.image(x, y - 0.5, 'foot_shadow').setDepth(y - 0.5);
+      return this.add.sprite(x, y, key, side ? FRAME.side : FRAME.down).setOrigin(0.5, 1).setDepth(y);
+    };
+    npc('npc_guard', 64, 112); npc('npc_guard', 106, 112);
+    npc('npc_traveller', 236, 126, true).setTint(0xffe0f0);
+    npc('npc_girl', 330, 142).setScale(0.8).setTint(0xc8b8a8);
+    npc('npc_elder', 410, 118, true, true);
+    npc('npc_merchant', 360, 116);
+    npc('npc_guard', 800, 136); npc('npc_guard', 870, 136);
+    const ruler = npc('npc_elder', 835, 108).setScale(1.25).setTint(0xfff0c0);
+    light(this, 835, 92, 0.5, 0xffe0a0, 0.4, 0.2);
+    void ruler;
+    this.thief = npc('npc_villager', 520, 130, true);
+    this.thief.setVisible(!recall(`thief_${this.house}`));
+
+    this.setupPlayer(30, 128, 'hero', 'right');
+    if (world().companion) this.girl = this.add.sprite(16, 126, 'npc_girl', FRAME.side).setOrigin(0.5, 1);
+
+    this.things.push({ x: 20, y: 124, r: 16, hintY: 100, use: () => this.leaveGate() });
+    this.things.push({ x: 85, y: 116, r: 18, hintY: 86, use: () => this.captain() });
+    this.things.push({ x: 236, y: 130, r: 14, hintY: 98, use: () => this.performer() });
+    this.things.push({ x: 268, y: 140, r: 14, hintY: 108, use: () => this.fountain() });
+    this.things.push({ x: 330, y: 146, r: 12, hintY: 122, use: () => this.child() });
+    this.things.push({ x: 360, y: 120, r: 14, hintY: 88, use: () => this.merchant() });
+    this.things.push({ x: 410, y: 122, r: 14, hintY: 90, use: () => this.say(CITY[this.house].crier, 'Town Crier') });
+    this.things.push({ x: 520, y: 134, r: 16, hintY: 104, enabled: () => !!this.thief?.visible, use: () => this.pickpocket() });
+    this.things.push({ x: 835, y: 120, r: 22, hintY: 84, use: () => this.audience() });
+
+    if (b.mood === 'evening') ambient(this, CW, 180, b.ambient, 1);
+    dust(this, 0, 40, CW, 110, b.snow ? 0xffffff : 0xfff2d0, b.snow ? 3 : 1.2);
+    grade(this, b.mood, { tilt: 0.35 });
+    cam.fadeIn(800, 0, 0, 0);
+    Music.area('capital');
+    Save.checkpoint('ch4_capital');
+    this.time.delayedCall(900, () => this.run(async () => {
+      if (this.own && !recall('ch4_arrived')) {
+        remember('ch4_arrived');
+        await this.ui.card('Chapter 4', `The Court of ${F.capital}`, 2200);
+      }
+      await this.say(CITY[this.house].gate);
+      this.ui.objective(this.own ? (recall('ch4_audience') ? `${F.capital}. The road post by the west gate leads out.` : `Cross the city to the keep and seek an audience with ${F.ruler}.`) : `${F.capital}, seat of ${F.ruler}.${recall('envoyTo') && HOUSES[recall('envoyTo') - 1].id === this.house && !recall('envoyDone') ? ' Deliver your letter to the gate captain.' : ''}`);
+    }));
+  }
+
+  update(t: number, dt: number) {
+    super.update(t, dt);
+    if (this.girl) {
+      this.trail.push({ x: this.player.x, y: this.player.y });
+      if (this.trail.length > 14) { const p = this.trail.shift()!; this.girl.setPosition(p.x - 6, p.y - 1).setDepth(p.y - 1).setFlipX(p.x > this.player.x); }
+    }
+    if (!this.busy && !this.ui.talking && Controls.key('KeyI')) { Sfx.select(); openOverlay(this, 'Bag'); }
+  }
+
+  private changes(h: HouseId, d: number, flag?: string, reason?: string) {
+    const c = deed(h, d, flag);
+    if (c.some((x) => x.delta > 0)) Sfx.chime(); else Sfx.deny();
+    notifyStanding(this, c, reason);
+  }
+
+  private leaveGate() {
+    return this.run(async () => {
+      const c = await this.ui.choose('The road post outside the gate.', ['Open the map and travel', 'Stay in the city']);
+      if (c === 0) this.goto('WorldMap', { from: 'capital' });
+    });
+  }
+
+  private async captain() {
+    const s = world().standing[this.house];
+    const envoy = recall('envoyTo') && HOUSES[recall('envoyTo') - 1].id === this.house && !recall('envoyDone');
+    if (envoy) {
+      remember('envoyDone');
+      await this.say(['You hand over the sealed letter. The captain breaks the seal, reads, and looks at you differently.', `“${FOLK[this.house].ruler} will hear of this. You have done your house a service.”`], 'Gate Captain');
+      this.changes(this.house, 5, undefined, 'Letter delivered');
+      this.changes(ownHouse(), 5);
+      return;
+    }
+    const line = s >= 70 ? '“The city knows your name. The keep’s doors are open to you.”' : s >= 40 ? '“Keep the peace and you are welcome. The keep is for those with business there.”' : '“I have my eye on you. One wrong step and it is the cells.”';
+    await this.say(line, 'Gate Captain');
+  }
+
+  private async performer() {
+    const c = await this.ui.choose('A street singer finishes a ballad about a knight who walked out of a book. The hat at her feet is nearly empty.', [`Drop in 2 ${Coin.name}`, 'Ask about the song', 'Walk on'], 'Street Singer');
+    if (c === 0 && Coin.spend(2)) { await this.say('“Bless you! I’ll sing one for you tonight.”', 'Street Singer'); const lit = markDeed('kind'); if (lit.length) await this.say(`A star kindles in the night sky: ${lit.join(', ')}.`); }
+    else if (c === 0) await this.say('Your purse is empty. She smiles anyway.');
+    if (c === 1) await this.say(['“Old song. Older than the city. They say the knight came when the grey came down, and that there was… another. The last verse is lost.”'], 'Street Singer');
+  }
+
+  private async fountain() {
+    const c = await this.ui.choose(CITY[this.house].fountain, [`Toss a coin and make a wish (1 ${Coin.name})`, 'Leave it']);
+    if (c === 0 && Coin.spend(1)) {
+      Sfx.chime();
+      const r = Math.random();
+      await this.say(r < 0.2 ? 'The coin sinks… and for a moment you smell woodsmoke from a home you have never seen.' : r < 0.5 ? 'Ripples. Somewhere, a bell rings once.' : 'The coin sinks without a sound.');
+    }
+  }
+
+  private async child() {
+    const c = await this.ui.choose('A thin child in a doorway holds out a hand.', [`Give 3 ${Coin.name}`, 'Give a kind word', 'Ignore them']);
+    if (c === 0 && Coin.spend(3)) { this.changes(this.house, 1); await this.say('The child runs off to buy bread. Someone in a window nods at you.'); markDeed('kind'); if (this.girl) { changeTrust(2); await this.say('Elowen squeezes your hand.', GIRL.name); } }
+    else if (c === 1) await this.say('“You’re a knight?” The child looks you up and down. “You’re short for a knight.”');
+  }
+
+  private async merchant() {
+    const c = await this.ui.choose(`A spice-and-sundries stall. “The best prices in ${FOLK[this.house].capital}, for you!”`, ['Browse (bag)', 'Ask for news']);
+    if (c === 0) openOverlay(this, 'Bag');
+    else await this.say(`“${BANDITS} grow bold on the roads. And folk say the north is going grey, the way an ember does before it goes out. Nobody goes to look.”`, 'Stall-keeper');
+  }
+
+  private async pickpocket() {
+    this.thief?.setVisible(false);
+    remember(`thief_${this.house}`);
+    const c = await this.ui.choose('A boy bumps into a merchant and slips a purse into his sleeve. He sees you see him.', ['Grab him and call the watch', 'Let him go', 'Make him give it back quietly']);
+    if (c === 0) { this.changes(this.house, 3, undefined, 'Thief caught'); await this.say('The watch drags him off. The merchant thanks you; the boy does not look back.'); }
+    else if (c === 1) { await this.say('He vanishes into the crowd. You hope he eats tonight.'); markDeed('dark'); }
+    else { this.changes(this.house, 2); markDeed('kind'); await this.say('He hands it back, red-faced, and runs. The merchant never knew it was gone.'); if (this.girl) changeTrust(3); }
+  }
+
+  /** The audience. The ruler reacts to standing, deeds, Elowen, then asks for a choice. */
+  private async audience() {
+    const F = FOLK[this.house], own = ownHouse();
+    const s = world().standing[this.house];
+    if (recall(`aud_${this.house}`)) { await this.say(`${F.ruler[0].toUpperCase()}${F.ruler.slice(1)} is in council. The guards let you look, but not approach.`); return; }
+    if (!this.own && s < 70) { await this.say(`“${F.ruler[0].toUpperCase()}${F.ruler.slice(1)} does not receive strangers.” (Standing ${s}/100: an audience needs 70.)`, 'Herald'); return; }
+    remember(`aud_${this.house}`);
+    this.busy = true;
+    await this.walkTo(835, 134);
+    this.face('up');
+    this.ui.letterbox?.(true);
+    const R = F.ruler.replace(/^the /, 'The ');
+    const d = sky().deeds;
+    await this.say(`You kneel before ${CITY[this.house].throne}. ${R} regards you for a long moment.`);
+    // standing
+    await this.say(s >= 70 ? '“So. The one the villages sing about. Rise; you have earned that much.”' : s >= 40 ? '“We have heard of you. Some of it good.”' : '“Your name came here before you did, and it was not a kind messenger.”', R);
+    // deeds
+    if (recall('chainTrade')) await this.say('“People vanish where you walk, and men in chains are sold in the hills. Do not think we are blind.”', R);
+    else if (d.kind > d.dark + 2) await this.say('“The poor speak well of you. That is rarer than gold, and more useful.”', R);
+    else if (d.dark > d.kind + 2) await this.say('“You are not afraid to get your hands dirty. Good. Neither am I.”', R);
+    if (recall('justice')) await this.say('“You brought bandits to justice instead of selling them. The magistrates noticed.”', R);
+    // Elowen
+    if (world().companion) {
+      const t = trust();
+      await this.say(t >= 60 ? `“And the girl at your side looks at you like a daughter looks at a father. ${trustLabel(t)}. That tells me more than any herald.”` : t < 20 ? '“The girl stands as far from you as she can. Why?”' : '“And you bring a child to court. Curious.”', R);
+      if (this.own) await this.say('Elowen whispers: “This is my house too. I remember the banners.”', GIRL.name);
+    }
+    await this.say(['“Hear me. The roads are failing. The north goes grey. And the houses would rather sharpen knives for each other than look up.”', '“I need someone who walked out of nowhere, owes no one, and can go where my envoys cannot.”'], R);
+    const rivals: Record<HouseId, HouseId> = { baylor: 'sisaliss', sisaliss: 'baylor', walton: 'mithius', embera: 'chosen', mithius: 'walton', chosen: 'embera' };
+    const to = rivals[this.house];
+    const opts = this.own ? ['Swear fealty and carry the sealed letter', ...(world().companion ? ['Ask leave to take Elowen home first'] : []), 'Refuse: you serve no throne'] : ['Pledge friendship to this house', 'Bow and take your leave'];
+    const c = await this.ui.choose(this.own ? `${R} holds out a letter under the seal of ${houseById(this.house).name}, addressed to ${FOLK[to].capital}.` : `${R} waits for your answer.`, opts, R);
+    const pick = opts[c];
+    if (pick.startsWith('Swear')) {
+      remember('ch4_oath'); remember('envoyTo', HOUSES.findIndex((x) => x.id === to) + 1);
+      this.changes(this.house, 10, undefined, 'Sworn to the throne');
+      await this.say([`You swear. ${R} presses the letter into your hands. It is heavier than paper should be.`, `“Take it to ${FOLK[to].capital}. Do not open it. And do not let ${BANDITS} take it from you.”`], R);
+    } else if (pick.startsWith('Ask leave')) {
+      remember('ch4_elowen'); changeTrust(10);
+      await this.say([`${R} looks at the girl, then at you, and something in the hard face softens.`, '“Go. Find her people. A knight who keeps small promises might keep large ones. Come back when it is done.”', 'Elowen does not let go of your hand all the way out of the hall.'], R);
+    } else if (pick.startsWith('Refuse')) {
+      remember('ch4_free');
+      this.changes(this.house, -10, undefined, 'Refused the throne');
+      await this.say(['A murmur runs through the hall.', '“Free, then. Free men die on the road like anyone else. Do not expect my banners when you need them.”'], R);
+    } else if (pick.startsWith('Pledge')) {
+      this.changes(this.house, 6, undefined, 'Friend of the house');
+      await this.say(`“Then ${houseById(this.house).name} will remember you. Whatever your own house thinks of that.”`, R);
+    } else await this.say('“Go in peace. The roads are long.”', R);
+    if (this.own) remember('ch4_audience');
+    this.ui.letterbox?.(false);
+    this.busy = false;
+    this.ui.objective(recall('ch4_oath') && this.own ? `Carry the sealed letter to ${FOLK[to].capital}. (Road post by the west gate)` : recall('ch4_elowen') && this.own ? 'Take Elowen home. Where is home for her? (To be continued.)' : 'The road post by the west gate leads anywhere you like.');
+    void own;
+  }
+}

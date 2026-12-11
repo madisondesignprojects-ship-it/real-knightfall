@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ghostFree, markDeed, perk, train } from '../../systems/sky';
 import { HIRELINGS, roll, accuser, chainCaptives, chainUnlocked, changeTrust, elowenReact, hirePrice, inspireChance, trust, trustLabel, volunteer, type Crime, type Fighter } from '../../systems/crime';
+import { currentLand, ownHouse, setLand } from '../../systems/travel';
 import { RoomScene, type Interactable } from '../../systems/room';
 import { Sfx } from '../../core/audio';
 import { Music, Recorded } from '../../core/audiofiles';
@@ -48,19 +49,23 @@ export class HomelandScene extends RoomScene {
   private horseSh?: Phaser.GameObjects.Image;
   private sunGlow?: Phaser.GameObjects.Image;
   private clockTxt?: Phaser.GameObjects.Text;
+  private visiting = false;
 
   constructor() {
     super('Homeland');
   }
 
-  init(data: { at?: At }) {
+  init(data: { at?: At; land?: HouseId }) {
     this.at = data.at ?? 'village';
+    if (data.land) setLand(data.land);
     this.trail = [];
   }
 
   create() {
     const hero = Save.data.hero!;
-    this.house = hero.house;
+    // Round 9: the same machinery serves every land; you may be a visitor here
+    this.house = currentLand();
+    this.visiting = this.house !== hero.house;
     const b = BIOMES[this.house];
     const h = houseById(this.house);
     makeHomeland(this, b);
@@ -117,7 +122,7 @@ export class HomelandScene extends RoomScene {
     this.fireflies = this.add.particles(0, 0, 'dot', { x: { min: 0, max: HW }, y: { min: 96, max: 150 }, lifespan: { min: 2500, max: 4500 }, speedX: { min: -6, max: 6 }, speedY: { min: -5, max: 3 }, scale: { min: 1, max: 1.6 }, alpha: { onEmit: () => 0, onUpdate: (_p: unknown, _k: string, t: number) => Math.max(0, Math.sin(t * Math.PI * 3)) }, tint: 0xd8ff80, frequency: 90, blendMode: 'ADD' }).setDepth(9005);
     grade(this, b.mood, { tilt: 0.35 });
     cam.fadeIn(800, 0, 0, 0);
-    Music.area('homeland');
+    Music.area(this.visiting ? `land_${this.house}` : 'homeland');
 
     // ---- people ----
     const npc = (key: string, x: number, y: number, face: 'down' | 'side' = 'down', flip = false) => {
@@ -188,6 +193,10 @@ export class HomelandScene extends RoomScene {
     this.things.push({ x: 596, y: 122, r: 14, hintY: 88, enabled: () => clock().season === 'Summer', use: () => this.herald() });
     this.things.push({ x: 486, y: 114, r: 12, hintY: 86, use: () => this.say([`A carved sign: "${this.F.village}." Below it, the sigil of ${h.name}.`, `West lies the village; east runs ${ROAD} into ${this.F.wild}. Somewhere beyond is ${this.F.capital}, seat of ${this.F.ruler}.`]) });
     if (this.girl) this.things.push({ x: 0, y: 0, r: 12, hintY: 0, use: () => this.girlTalk() });
+    // Round 9: the road post at the west end of the village opens the world map
+    this.add.image(20, 134, 'hl_sign').setOrigin(0.5, 1).setDepth(134).setTint(0xffe0a0);
+    L(light(this, 20, 118, 0.3, 0xffd070, 0.5, 0.2));
+    this.things.push({ x: 22, y: 132, r: 14, hintY: 104, use: () => this.roadPost() });
 
     // HUD
     this.coinTxt = this.ui.add.text(940, 14, '', { fontFamily: 'Pixelify Sans, monospace', fontSize: '18px', color: '#e9cc7a', stroke: '#120d18', strokeThickness: 4 }).setOrigin(1, 0).setDepth(7);
@@ -205,13 +214,37 @@ export class HomelandScene extends RoomScene {
           if (this.girl) await this.say('“Is it far?” the girl asks. “I think my home is that way.”', GIRL.name);
           this.ui.objective('Follow the road west to the village.');
         });
-      } else this.updateObjective();
+      } else {
+        this.updateObjective();
+        if (this.visiting && !recall(`visit_${this.house}`)) { remember(`visit_${this.house}`); this.run(() => this.visitGreeting()); }
+      }
     });
   }
 
   private helpedCart() { return !!recall('cartHelped'); }
 
+  /** Round 9: the road post. Opens the world map once your own road is safe. */
+  private async roadPost() {
+    if (!this.visiting && !recall('roadWins')) { await this.say(`A road post with six painted arms, one for each great house. "The roads are not safe," someone has chalked under it. Clear ${BANDITS} from ${this.F.wild} first.`); return; }
+    const c = await this.ui.choose(`A road post with six painted arms. The longest points toward ${FOLK[ownHouse()].capital}.`, ['Open the map and travel', 'Stay'], undefined);
+    if (c === 0) { Save.write(); this.goto('WorldMap', { from: 'land' }); }
+  }
+
+  private async visitGreeting() {
+    const own = ownHouse();
+    const s = world().standing[this.house];
+    const rival = (own === 'baylor' && this.house === 'sisaliss') || (own === 'sisaliss' && this.house === 'baylor');
+    const line = rival ? `“A ${houseById(own).name} sigil, here? Keep your hand off your blade and your eyes down, and maybe you leave the way you came.”`
+      : s >= 70 ? `“We know your name even here. Welcome to ${this.F.village}, friend of ${houseById(this.house).name}.”`
+      : s < 30 ? '“Another stranger with a sword. Stay where the watch can see you.”'
+      : `“Travellers are welcome in ${this.F.village}, as long as they pay for what they take.”`;
+    await this.say(line, this.F.guard);
+  }
+
   private updateObjective() {
+    if (this.visiting) { this.ui.objective(`${this.F.village}, ${houseById(this.house).name}. Road post: west end.`); return; }
+    if (recall('elderReward') && !recall('ch4_audience')) { this.ui.objective(`Chapter 4: ride to ${this.F.capital} to meet ${this.F.ruler}. (Road post, west end)`); return; }
+    if (recall('ch4_audience') && recall('envoyTo') && !recall('envoyDone')) { this.ui.objective(`Carry the sealed letter to ${FOLK[HOUSES[recall('envoyTo') - 1].id].capital}. (Road post, west end)`); return; }
     if (!recall('metElder')) this.ui.objective('Find someone in charge in the village.');
     else if (!recall('roadWins')) this.ui.objective('Drive off the bandits camped in the wilderness to the east.');
     else if (!recall('elderReward')) this.ui.objective('Tell the elder the road is clear.');

@@ -54,7 +54,7 @@ export const Recorded = {
  * once, then there is a stretch of silence (20-45 s) before a different track, so no single
  * loop wears thin. Changing area crossfades. Volume comes from Settings.
  */
-export type Area = 'title' | 'home' | 'book' | 'homeland' | 'battle' | 'prison' | 'tourney';
+export type Area = 'title' | 'home' | 'book' | 'homeland' | 'battle' | 'prison' | 'tourney' | 'capital' | 'map' | `land_${'baylor' | 'sisaliss' | 'walton' | 'embera' | 'mithius' | 'chosen'}`;
 const AREAS: Record<Area, { tracks: string[]; loop?: boolean; gap?: [number, number] }> = {
   title: { tracks: ['m_egypt'] },
   home: { tracks: ['m_town'], gap: [25, 50] },
@@ -63,6 +63,15 @@ const AREAS: Record<Area, { tracks: string[]; loop?: boolean; gap?: [number, num
   battle: { tracks: ['m_negev_fight'], loop: true },
   prison: { tracks: ['m_dungeon'], gap: [10, 20] },
   tourney: { tracks: ['m_inn'], loop: true },
+  // Round 9: each land has its own playlist, plus the capitals and the world map
+  capital: { tracks: ['m_town', 'm_inn', 'medieval_theme'], gap: [15, 30] },
+  map: { tracks: ['medieval_theme', 'm_egypt'], gap: [10, 20] },
+  land_baylor: { tracks: ['m_caravan', 'm_negev_desert', 'm_undesert'] },
+  land_sisaliss: { tracks: ['m_hyoshi', 'm_undesert', 'm_caravan'] },
+  land_walton: { tracks: ['m_town', 'medieval_theme', 'm_inn'] },
+  land_embera: { tracks: ['medieval_theme', 'm_dungeon', 'm_hyoshi'] },
+  land_mithius: { tracks: ['m_dungeon', 'm_egypt'] },
+  land_chosen: { tracks: ['m_egypt', 'm_undesert', 'm_hyoshi'] },
 };
 const BASE_VOL = 0.42;
 let cur: { src: AudioBufferSourceNode; gain: GainNode; key: string } | null = null;

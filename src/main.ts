@@ -20,6 +20,8 @@ import { CodexScene } from './scenes/Codex';
 import { PauseScene } from './scenes/Pause';
 import { BattleScene } from './scenes/Battle';
 import { HomelandScene } from './scenes/ch3/Homeland';
+import { CapitalScene } from './scenes/ch4/Capital';
+import { WorldMapScene } from './scenes/ch4/WorldMap';
 import { PrisonScene } from './scenes/ch3/Prison';
 import { JoustScene } from './scenes/Joust';
 import { BagScene } from './scenes/Bag';
@@ -38,7 +40,7 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 3 },
   // World scenes first; the UI overlay is last so it draws on top.
-  scene: [BootScene, TitleScene, BedroomScene, KitchenScene, StreetScene, ClockScene, BookOpenScene, HoleScene, HollowScene, CreationScene, BookFallScene, HomelandScene, PrisonScene, JoustScene, BattleScene, EndScene, SheetScene, CodexScene, PauseScene, BagScene, SettingsScene, UIScene],
+  scene: [BootScene, TitleScene, BedroomScene, KitchenScene, StreetScene, ClockScene, BookOpenScene, HoleScene, HollowScene, CreationScene, BookFallScene, HomelandScene, CapitalScene, WorldMapScene, PrisonScene, JoustScene, BattleScene, EndScene, SheetScene, CodexScene, PauseScene, BagScene, SettingsScene, UIScene],
 });
 
 watchPerformance(game);

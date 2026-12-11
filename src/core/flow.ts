@@ -16,6 +16,7 @@ export const ROUTES: Record<string, [string, object?]> = {
   ch2_bookfall: ['BookFall'],
   ch2_done: ['Battle', { kind: 'field' }],
   ch3_homeland: ['Homeland', { at: 'village' }],
+  ch4_capital: ['Capital'],
 };
 
 export function resume(scene: Phaser.Scene, checkpoint: string) {

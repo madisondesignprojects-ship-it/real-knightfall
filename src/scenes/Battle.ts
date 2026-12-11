@@ -1,3 +1,4 @@
+import { currentCapital } from '../systems/travel';
 import Phaser from 'phaser';
 import { perk, train, weaponClass } from '../systems/sky';
 import { elowenFights, type Crime, type Fighter } from '../systems/crime';
@@ -430,6 +431,9 @@ export class BattleScene extends Phaser.Scene {
       await this.say('One bandit is still breathing. Bind them and take them captive?', 0);
       const c = await this.menu(['Bind the bandit (take captive)', 'Let them crawl away'], false, 1);
       if (c === 0) { bump('captives'); await this.say('You bind the bandit. The gate guard will decide what happens to them.', 1600); }
+      // Round 9: ambushed on the world-map road; carry on to where you were going
+      const amb = recall('roadAmbush');
+      if (amb) { remember('roadAmbush', 0); this.scene.start(amb === 2 ? 'Capital' : 'Homeland', amb === 2 ? { house: currentCapital() } : { at: 'village' }); return; }
       this.scene.start('Homeland', { at: 'wild' });
     }
   }
