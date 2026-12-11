@@ -1,6 +1,7 @@
 import type { HouseId } from '../core/houses';
 import { FOLK, GIRL, KNIGHT } from '../core/names';
 import { progress } from './progress';
+import { perk } from './sky';
 import { recall, remember, world } from './world';
 
 /**
@@ -45,15 +46,15 @@ export function accuser(house: HouseId, crime: Crime): Fighter {
 }
 /** Champions for hire: the price follows their level. */
 export const HIRELINGS: Fighter[] = [{ name: 'Brann the Sellsword', lvl: 3 }, { name: 'Ser Odo Greyhelm', lvl: 6 }];
-export const hirePrice = (f: Fighter) => f.lvl * 12;
+export const hirePrice = (f: Fighter) => Math.round(f.lvl * 12 * (perk('tongue_master') ? 0.5 : 1));
 /** Chance (%) a speech inspires a champion: Speech skill plus your standing with that house. */
 export function inspireChance(house: HouseId) {
   const speech = progress().side.speech;
   const s = world().standing[house];
-  return Math.max(5, Math.min(90, Math.round(30 + (speech - 5) * 4 + (s - 50) * 0.8)));
+  return Math.max(5, Math.min(95, Math.round(30 + (speech - 5) * 4 + (s - 50) * 0.8 + (perk('tongue_silver') ? 15 : 0) + (perk('oath') ? 10 : 0))));
 }
 /** A volunteer who answers a good speech; stronger when the house likes you. */
-export const volunteer = (house: HouseId): Fighter => ({ name: 'Ser Wynn the Unsworn', lvl: 3 + Math.floor(world().standing[house] / 25) });
+export const volunteer = (house: HouseId): Fighter => ({ name: 'Ser Wynn the Unsworn', lvl: 3 + Math.floor(world().standing[house] / 25) + (perk('tongue_master') ? 2 : 0) });
 
 export const chainCaptives = () => recall('chained');
 

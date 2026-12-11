@@ -1,3 +1,4 @@
+import { perk, skill, weaponClass } from './sky';
 import { FOES, GIRL } from '../core/names';
 import { houseById, type HouseId } from '../core/houses';
 import { progress } from './progress';
@@ -35,10 +36,15 @@ export function heroUnit(house: HouseId, name: string): Unit {
   const wAtk = itemById(w.weapon)?.atk ?? 0;
   const aDef = w.armor ? itemById(w.armor).def ?? 0 : 0;
   const maxHp = 40 + Math.floor((p.core.vigor - 10) * 3) + (p.level - 1) * 5;
+  // Round 8: the Night Sky shapes the hero
+  const cls = weaponClass(w.weapon);
+  const melee = cls !== 'hawk';
+  const atkSky = (perk('sword_root') && cls === 'sword' ? 2 : 0) + (perk('br_warden') && melee ? 1 : 0) + Math.max(0, Math.floor((skill(cls) - 5) / 5));
+  const defSky = (perk('bear_hide') ? 2 : 0) + (perk('br_warden') && melee ? 1 : 0);
   return {
     id: 'hero', name, role: 'Knight', side: 'party', tex: 'hero', hp: maxHp, maxHp,
-    atk: 7 + Math.floor((p.core.brawn - 10) / 2) + wAtk + p.level, def: aDef + Math.floor((p.core.poise - 10) / 3),
-    spd: 5 + Math.floor((p.core.dex - 10) / 2), crit: 5 + Math.max(0, (p.core.luck - 10) * 2), st: st(), cd: 0,
+    atk: 7 + Math.floor((p.core.brawn - 10) / 2) + wAtk + p.level + atkSky, def: aDef + Math.floor((p.core.poise - 10) / 3) + defSky,
+    spd: 5 + Math.floor((p.core.dex - 10) / 2) + (perk('sword_quick') && cls === 'sword' ? 2 : 0), crit: 5 + Math.max(0, (p.core.luck - 10) * 2) + (perk('hawk_eagle') && cls === 'hawk' ? 15 : 0), st: st(), cd: 0,
   };
 }
 /** The rescued girl: support role, never a frontline fighter, cannot die. */

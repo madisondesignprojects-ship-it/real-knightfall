@@ -46,29 +46,11 @@ export const WEAPONS: Weapon[] = [
   { id: 'bow', name: 'Hunting Bow', type: 'Bow', level: 3 },
   { id: 'mace', name: 'Iron Mace', type: 'Mace', level: 4, stat: { id: 'brawn', min: 12 } },
   { id: 'quickblade', name: 'Quickblade', type: 'Quickblade (Dexterity)', level: 5, stat: { id: 'dex', min: 14 } },
-  { id: 'greatsword', name: 'Greatsword', type: 'Greatsword (two-handed)', level: 6, star: 'tier2' },
+  { id: 'greatsword', name: 'Greatsword', type: 'Greatsword (two-handed)', level: 6, star: 'bear_grip' },
 ];
 
-export interface Star {
-  id: string;
-  name: string;
-  effect: string;
-  x: number;
-  y: number;
-  needs: string[];
-}
-
-/** First constellation only (Step 4). Layout and perks are TBD in the script: placeholders. */
-export const FIRST_CONSTELLATION = {
-  name: 'The First Constellation',
-  stars: [
-    { id: 'root', name: 'First Light', effect: 'Opens this constellation.', x: 0, y: 0, needs: [] },
-    { id: 'brawn2', name: 'Star of Strength', effect: '+2 Brawn (placeholder)', x: -90, y: -70, needs: ['root'] },
-    { id: 'dex2', name: 'Star of Speed', effect: '+2 Dexterity (placeholder)', x: 90, y: -70, needs: ['root'] },
-    { id: 'shackle', name: 'The Shackle Star', effect: 'A dark path: unlocks the Chain Trade. The houses and Elowen will judge you.', x: -190, y: -10, needs: ['root'] },
-    { id: 'tier2', name: 'The Heavy Star', effect: 'Unlocks a stronger weapon tier: two-handed weapons.', x: 0, y: -150, needs: ['brawn2', 'dex2'] },
-  ] as Star[],
-};
+/** Names of stars that gate weapons (kept here to avoid an import cycle with sky.ts). */
+const STAR_NAMES: Record<string, string> = { bear_grip: 'Two-Handed Grip' };
 
 export interface Progress {
   level: number;
@@ -139,29 +121,7 @@ export function weaponBlock(w: Weapon): string | null {
     reasons.push(`needs ${s.name} ${w.stat.min} (you have ${Math.floor(p.core[w.stat.id])})`);
   }
   if (w.star && !p.stars.includes(w.star)) {
-    const st = FIRST_CONSTELLATION.stars.find((s) => s.id === w.star)!;
-    reasons.push(`needs the star "${st.name}" lit`);
+    reasons.push(`needs the star "${STAR_NAMES[w.star] ?? w.star}" lit in the Night Sky`);
   }
   return reasons.length ? `You can't wield the ${w.name} yet: it ${reasons.join(', and ')}.` : null;
-}
-
-export function starState(s: Star): 'lit' | 'open' | 'locked' {
-  const p = progress();
-  if (p.stars.includes(s.id)) return 'lit';
-  return s.needs.every((n) => p.stars.includes(n)) ? 'open' : 'locked';
-}
-
-/** Spending a level lights a star and unlocks it (Step 4 definition of done). */
-export function lightStar(s: Star): string | null {
-  const p = progress();
-  const st = starState(s);
-  if (st === 'lit') return 'That star already burns.';
-  if (st === 'locked') return 'Light a star connected to it first.';
-  if (p.perkPoints <= 0) return 'You need a perk point. Each level earns one.';
-  p.perkPoints--;
-  p.stars.push(s.id);
-  if (s.id === 'brawn2') p.core.brawn += 2;
-  if (s.id === 'dex2') p.core.dex += 2;
-  Save.write();
-  return null;
 }

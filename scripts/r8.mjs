@@ -1,0 +1,47 @@
+import { chromium } from 'playwright-core';
+const BASE = process.env.BASE_URL || 'http://localhost:4174/';
+const OUT = '/workspace/knightfall/shots/live/';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
+const pg = await b.newPage({ viewport: { width: 1280, height: 720 } });
+const errors = [];
+pg.on('pageerror', (e) => errors.push(String(e)));
+pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const press = async (k, hold = 160) => { await pg.keyboard.down(k); await sleep(hold); await pg.keyboard.up(k); await sleep(90); };
+const kf = (e) => pg.evaluate(`window.__kf && (${e})`);
+const H = `window.__kf.game.scene.getScene('Homeland')`;
+const waitScene = async (n, s = 30) => { for (let i = 0; i < s * 2; i++) { if (((await kf('window.__kf.scene()')) || []).includes(n)) return true; await sleep(500); } return false; };
+const lines = async () => { for (let i = 0; i < 30; i++) { if (!(await kf('window.__kf.talking()'))) return; if ((await kf(`window.__kf.game.scene.getScene('UI').pending?.kind`)) === 'choose') return; await press('Enter'); await sleep(300); } };
+const core = { dex: 10, faith: 10, occult: 10, brawn: 10, luck: 10, vigor: 10, int: 10, poise: 10 };
+const side = { speech: 6, pickpocket: 5, sneak: 5, ranged: 5, alchemy: 5, enchanting: 5, move: 5 };
+await pg.goto(BASE);
+await pg.evaluate(([core, side]) => localStorage.setItem('knightfall.save.v1', JSON.stringify({ v: 1, checkpoint: 'ch3_homeland', flags: { fieldWon: true }, savedAt: 1, t: { min: 2 * 1440 + 11 * 60 }, hero: { body: 'boy', hair: 0, hairColor: 1, eyes: 0, eyeColor: 0, house: 'walton', name: 'Rowan' }, prog: { level: 3, xp: 0, statPoints: 0, perkPoints: 3, core, side, stars: ['root', 'brawn2', 'tier2', 'shackle'], equipped: 'bow' }, w: { coin: 60, inv: { tonic: 1, shortsword: 1, bow: 1, arrow: 5, redcap: 2 }, weapon: 'bow', armor: null, standing: { baylor: 50, chosen: 50, embera: 50, mithius: 50, sisaliss: 50, walton: 60 }, mem: { arrived: 1, metElder: 1 }, companion: true, fine: 0, sv: 2, horse: { owned: false, coat: 0, riding: false } } })), [core, side]);
+await pg.reload(); await sleep(Number(process.env.LOADWAIT || 9000)); await press('Enter'); await sleep(1500); await press('Enter');
+console.log('homeland', await waitScene('Homeland'));
+await sleep(3000); await lines();
+console.log('state', await kf(`JSON.stringify({p: window.__kf.game.scene.getScene('UI').pending?.kind, busy: ${H}.busy, talking: window.__kf.talking(), scenes: window.__kf.scene()})`));
+await press('Escape'); await sleep(1000); await press('ArrowDown'); await sleep(300); await press('Enter'); await sleep(1500); await press('ArrowRight'); await sleep(300); await press('ArrowRight'); await sleep(1200);
+const pr = await kf('window.__kf.save().prog');
+console.log('migrated stars', JSON.stringify(pr.stars), 'points', pr.perkPoints, 'sky', JSON.stringify(pr.sky));
+await pg.screenshot({ path: OUT + 'r8_sky.png' });
+for (let i = 0; i < 35; i++) await press('ArrowDown', 120);
+await sleep(400); await press('Enter'); await sleep(350);
+await pg.screenshot({ path: OUT + 'r8_sky_unlock.png' });
+await sleep(800);
+await pg.mouse.move(290.9, 336.3); await sleep(500);
+await pg.screenshot({ path: OUT + 'r8_tooltip.png' });
+console.log('after light', JSON.stringify((await kf('window.__kf.save().prog')).stars));
+await press('Escape'); await sleep(800); await press('Escape'); await sleep(800);
+// brew
+await kf(`void ${H}.run(() => ${H}.brew('the still'))`); await sleep(800); await press('Enter'); await sleep(600); await lines();
+console.log('inv after brew', JSON.stringify((await kf('window.__kf.save()')).w.inv));
+// bow battle
+await kf(`${H}.player.setPosition(1140, 126)`); await sleep(400);
+await press('KeyE'); await sleep(1500); await press('Enter');
+console.log('battle', await waitScene('Battle', 10));
+for (let i = 0; i < 6 && ((await kf('window.__kf.save()')).w.inv.arrow ?? 0) >= 5; i++) { await sleep(2500); await press('Enter'); await sleep(900); await press('Enter'); await sleep(450); }
+await pg.screenshot({ path: OUT + 'r8_bow_shot.png' });
+await sleep(2500);
+console.log('arrows', (await kf('window.__kf.save()')).w.inv.arrow, 'ranged', (await kf('window.__kf.save().prog')).side.ranged);
+console.log('errors', JSON.stringify(errors));
+await b.close();

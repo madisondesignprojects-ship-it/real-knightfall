@@ -19,7 +19,7 @@ const core = { dex: 10, faith: 10, occult: 10, brawn: 10, luck: 10, vigor: 10, i
 const side = { speech: 5, pickpocket: 5, sneak: 5, ranged: 5, alchemy: 5, enchanting: 5, move: 5 };
 await pg.goto(BASE);
 await pg.evaluate(([core, side]) => localStorage.setItem('knightfall.save.v1', JSON.stringify({ v: 1, checkpoint: 'ch3_homeland', flags: { fieldWon: true }, savedAt: 1, t: { min: 2 * 1440 + 11 * 60 }, hero: { body: 'boy', hair: 0, hairColor: 1, eyes: 0, eyeColor: 0, house: 'walton', name: 'Rowan' }, prog: { level: 2, xp: 0, statPoints: 0, perkPoints: 0, core, side, stars: ['root', 'shackle'], equipped: 'shortsword' }, w: { coin: 60, inv: { tonic: 1, shortsword: 1 }, weapon: 'shortsword', armor: null, standing: { baylor: 50, chosen: 50, embera: 50, mithius: 50, sisaliss: 50, walton: 60 }, mem: { arrived: 1, metElder: 1 }, companion: true, fine: 0, sv: 2, horse: { owned: false, coat: 0, riding: false } } })), [core, side]);
-await pg.reload(); await sleep(9000); await press('Enter'); await sleep(1500); await press('Enter');
+await pg.reload(); await sleep(14000); await press('Enter'); await sleep(1500); await press('Enter');
 console.log('homeland', await waitScene('Homeland'));
 await sleep(3000); await lines();
 // Chain Trade: not caught

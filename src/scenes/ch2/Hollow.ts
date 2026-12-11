@@ -126,6 +126,7 @@ export class HollowScene extends RoomScene {
       this.prop(x, y, 'hollow_lantern', [4, 3]);
       light(this, x, y - 26, 0.32, 0xffc070, 0.65, 0.18);
       light(this, x, y - 2, 0.55, 0xffb060, 0.28).setScale(0.6, 0.22);
+      light(this, x, y - 14, 0.2, 0xffc070, 0.22).setScale(0.12, 0.5);
     }
     // rocks and stalagmites (never closing the way)
     const rocks: [number, number, string][] = [[60, 214], [180, 122], [400, 222], [520, 120], [700, 226], [990, 124], [1040, 224], [1120, 212], [1320, 222]].map(([x, y], i) => [x, y, i % 2 ? 'hollow_rock2' : 'hollow_rock']);

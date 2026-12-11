@@ -1,5 +1,6 @@
-import { HOUSES, type HouseId } from './houses';
-import { CORE_STATS, FIRST_CONSTELLATION, SIDE_STATS, WEAPONS } from '../systems/progress';
+import { CONS, STARS, starById } from '../systems/sky';
+import { HOUSES, houseById, type HouseId } from './houses';
+import { CORE_STATS, SIDE_STATS, WEAPONS } from '../systems/progress';
 
 /**
  * World codex content. SOURCE OF TRUTH = the two design scripts only
@@ -170,7 +171,7 @@ const gate = (type: string) =>
   WEAPONS.filter((w) => w.type.toLowerCase().includes(type.toLowerCase())).map((w) => {
     const r = [`Lv ${w.level}`];
     if (w.stat) r.push(`${CORE_STATS.find((c) => c.id === w.stat!.id)!.name} ${w.stat.min}`);
-    if (w.star) r.push(`star: ${FIRST_CONSTELLATION.stars.find((s) => s.id === w.star)!.name}`);
+    if (w.star) r.push(`star: ${starById(w.star)?.name ?? w.star}`);
     return `In-game placeholder: ${w.name} (${r.join(', ')})`;
   });
 const W_TBD = ['Exact damage, range, level and stat requirements (the numbers here are build placeholders).'];
@@ -231,26 +232,25 @@ const statEntries: Entry[] = [
 // ---------- CONSTELLATIONS ----------
 const starEntries: Entry[] = [
   L('stars', 'c_tree', {
-    name: 'The Perk Tree', sub: 'Abilities as constellations', icon: 'ic_constellation', status: 'defined', unlock: 'hero', hint: 'Opens with your character.',
+    name: 'The Night Sky', sub: 'Every skill in one sky', icon: 'ic_constellation', status: 'defined', unlock: 'hero', hint: 'Opens with your character.',
     body: [
-      'Abilities live in a perk tree woven as constellations, with space and horoscope imagery, in the manner of Skyrim’s skill stars.',
-      'Levelling earns the right to climb a constellation. Each star unlocks an ability, a system, or a stronger tier of a weapon type.',
-      'Late systems are perks or story beats: a system that is not available at the start must name its unlock.',
+      'Abilities live in one night sky of six constellations, in the manner of Skyrim’s skill stars: the Sword, the Bear, the Cauldron, the Tongue, the Shadow and the Hawk.',
+      'Skills grow by use: swing a sword and the Sword grows; brew and the Cauldron grows. Every 5 skill levels the sky grants a perk point, and so does every character level. Points can be spent anywhere.',
+      'Most stars cost 1 point; masters and bridge stars cost 2. Your house’s constellation glows brighter, its first star is lit for free, and its stars cost one point less.',
+      'Master stars also need that skill at 12. Open the sky from the journal (C) or the pause menu.',
     ],
-    tbd: ['The full constellation layout and perk list.', 'Respec cost and location.'],
   }),
-  L('stars', 'c_first', {
-    name: FIRST_CONSTELLATION.name, sub: 'First constellation · placeholder layout', icon: 'ic_constellation', status: 'partial', unlock: 'hero', hint: 'Opens with your character.',
-    body: [
-      'The only constellation in version one.',
-      ...FIRST_CONSTELLATION.stars.map((s) => `${s.name}: ${s.effect}`),
-    ],
-    tbd: ['Its real name, shape and perks.'],
-    placeholderNote: 'The stars and their effects are build placeholders, not script canon.',
+  ...CONS.map((c) => L('stars', `c_${c.id}`, {
+    name: c.name, sub: `${c.style} · favoured by ${houseById(c.house).name}`, icon: 'ic_constellation', status: 'defined', unlock: 'hero', hint: 'Opens with your character.',
+    body: STARS.filter((s) => s.con === c.id).map((s) => `${s.name}${s.kind === 'master' ? ' (master)' : s.kind === 'dark' ? ' (dark star)' : ''}: ${s.effect}`),
+  })),
+  L('stars', 'c_bridges', {
+    name: 'Bridge Stars', sub: 'Where neighbouring constellations touch', icon: 'ic_constellation', status: 'defined', unlock: 'hero', hint: 'Opens with your character.',
+    body: ['Each bridge needs the first star of both neighbours and costs 2 points.', ...STARS.filter((s) => s.kind === 'bridge').map((s) => `${s.name}: ${s.effect}`)],
   }),
-  L('stars', 'c_unknown', {
-    name: 'Undiscovered Constellation', sub: 'Placeholder', icon: 'ic_unknown', status: 'tbd', unlock: 'story', hint: 'Later constellations are not defined.',
-    body: ['The scripts name no further constellations.'], tbd: ['Every constellation after the first.'],
+  L('stars', 'c_story', {
+    name: 'Stars of Deeds', sub: 'Dark and virtuous stars', icon: 'ic_constellation', status: 'defined', unlock: 'hero', hint: 'Opens with your character.',
+    body: ['These stars cannot be bought. Your choices kindle them. Dark deeds: the Chain Trade, selling captives, theft. Kind deeds: freeing captives, favours, honest justice, helping travellers.', ...STARS.filter((s) => s.deeds).map((s) => `${s.name}: ${s.effect}`)],
   }),
 ];
 

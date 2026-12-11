@@ -126,7 +126,7 @@ export function makeHollowTextures(scene: Phaser.Scene) {
   });
   // a lantern on an iron post (the lit path)
   paint(scene, 'hollow_lantern', 9, 30, (p) => {
-    p.rect(4, 8, 1, 22, '#2a2226'); p.rect(3, 28, 3, 2, '#2a2226');
+    p.rect(3, 8, 3, 22, OUT); p.rect(4, 8, 1, 21, '#8a7a6a'); p.rect(2, 27, 5, 3, OUT); p.rect(3, 27, 3, 2, '#6a5a4a');
     p.rect(1, 1, 7, 8, OUT); p.rect(2, 2, 5, 6, '#ffd890'); p.rect(3, 3, 3, 4, '#fff4d0'); p.rect(2, 0, 5, 1, '#2a2226');
   });
   paint(scene, 'hollow_sign', 22, 22, (p) => {

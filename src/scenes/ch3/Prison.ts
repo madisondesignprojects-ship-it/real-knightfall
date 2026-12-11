@@ -1,3 +1,4 @@
+import { perk } from '../../systems/sky';
 import Phaser from 'phaser';
 import { RoomScene } from '../../systems/room';
 import { Sfx } from '../../core/audio';
@@ -154,7 +155,7 @@ export class PrisonScene extends RoomScene {
 
   private lockChance() {
     const p = progress();
-    return Math.min(85, 30 + Math.round(p.side.sneak * 6) + Math.floor((p.core.dex - 10) * 2) + (clock().daylight < 0.3 ? 10 : 0));
+    return Math.min(95, 30 + Math.round(p.side.sneak * 6) + Math.floor((p.core.dex - 10) * 2) + (clock().daylight < 0.3 ? 10 : 0) + (perk('shadow_lock') ? 25 : 0));
   }
 
   private async door() {
@@ -185,7 +186,7 @@ export class PrisonScene extends RoomScene {
 
   private async jailer() {
     const w = world();
-    const bribe = 20;
+    const bribe = perk('tongue_palm') ? 10 : 20;
     const c = await this.ui.choose(`“What?” (You have ${w.coin} ${Coin.name}.)`, [`Pay double the fine (${w.fine * 2})`, `Bribe the jailer (${bribe})`, 'Leave'], JAILER);
     if (c === 0) {
       if (!Coin.spend(w.fine * 2)) { Sfx.deny(); return this.say('“You haven\'t got it.”', JAILER); }

@@ -1,6 +1,7 @@
 import { Save } from '../core/save';
 import { HOUSES, houseById, type HouseId } from '../core/houses';
 import { WEAPONS, progress } from './progress';
+import { perk, standingBonus } from './sky';
 import { CURRENCY, RIVALS, STANDING_LABELS } from '../core/names';
 
 /**
@@ -11,7 +12,9 @@ import { CURRENCY, RIVALS, STANDING_LABELS } from '../core/names';
 export interface Item {
   id: string;
   name: string;
-  kind: 'consumable' | 'weapon' | 'armor' | 'trinket';
+  kind: 'consumable' | 'weapon' | 'armor' | 'trinket' | 'herb' | 'ammo';
+  /** consumables used on a foe (poison, fire) */
+  thrown?: boolean;
   price: number;
   desc: string;
   /** consumables: HP restored in battle */
@@ -27,6 +30,16 @@ export interface Item {
 export const ITEMS: Item[] = [
   { id: 'tonic', name: 'Healing Tonic', kind: 'consumable', price: 8, heal: 18, desc: 'Restores 18 HP in battle.' },
   { id: 'bandage', name: 'Bandage', kind: 'consumable', price: 4, heal: 8, desc: 'Restores 8 HP and stops bleeding.' },
+  { id: 'quiver', name: 'Bundle of Arrows', kind: 'ammo', price: 8, desc: 'Ten arrows for a bow.' },
+  { id: 'arrow', name: 'Arrow', kind: 'ammo', price: 0, desc: 'One arrow. A bow shot uses one.' },
+  { id: 'draught', name: 'Healing Draught', kind: 'consumable', price: 0, heal: 26, desc: 'Brewed from redcap. Restores 26 HP.' },
+  { id: 'ox', name: 'Ox Draught', kind: 'consumable', price: 0, heal: 0, desc: 'Brewed from sunleaf. Rally for 3 turns.' },
+  { id: 'poison', name: 'Poison Vial', kind: 'consumable', price: 0, heal: 0, thrown: true, desc: 'Thrown: the foe bleeds for 4 turns and is weakened.' },
+  { id: 'fireflask', name: 'Fire Flask', kind: 'consumable', price: 0, heal: 0, thrown: true, desc: 'Thrown: 9 burning damage to every foe.' },
+  { id: 'redcap', name: 'Redcap', kind: 'herb', price: 0, desc: 'A red-capped mushroom. Two brew a Healing Draught.' },
+  { id: 'sunleaf', name: 'Sunleaf', kind: 'herb', price: 0, desc: 'A bright, bitter leaf. Used in the Ox Draught and the Fire Flask.' },
+  { id: 'nightshade', name: 'Nightshade', kind: 'herb', price: 0, desc: 'Purple berries. Two brew a Poison Vial.' },
+  { id: 'emberroot', name: 'Emberroot', kind: 'herb', price: 0, desc: 'A root that is warm to the touch. Used in the Fire Flask.' },
   { id: 'jerkin', name: 'Padded Jerkin', kind: 'armor', price: 20, def: 1, desc: 'Light armour. -1 damage taken.' },
   { id: 'mail', name: 'Ring Mail', kind: 'armor', price: 55, def: 2, desc: 'Heavier armour. -2 damage taken.' },
   { id: 'shortsword', name: 'Worn Shortsword', kind: 'weapon', price: 6, atk: 0, weapon: 'shortsword', desc: 'What you woke up with.' },
@@ -38,7 +51,7 @@ export const ITEMS: Item[] = [
 ];
 export const itemById = (id: string) => ITEMS.find((i) => i.id === id)!;
 /** Merchants buy at half price (placeholder; the script says prices are mostly fixed with some regional variation). */
-export const sellPrice = (it: Item) => Math.max(1, Math.floor((it.id === 'trinket' ? 6 : it.price) / 2));
+export const sellPrice = (it: Item) => Math.max(1, Math.floor(((it.id === 'trinket' ? 6 : it.kind === 'herb' ? 3 : ['draught', 'ox', 'poison', 'fireflask'].includes(it.id) ? 14 : it.price) / 2) * (perk('tongue_haggle') ? 1.15 : 1)));
 
 export interface WorldState {
   coin: number;
@@ -135,7 +148,9 @@ export function deeds(list: [HouseId, number][], flag?: string): StandingChange[
     if (r && !list.some(([x]) => x === r)) add(r, -Math.round(d * 0.75));
   }
   const out: StandingChange[] = [];
-  for (const [h, d] of sum) {
+  const bonus = standingBonus();
+  for (const [h, d0] of sum) {
+    const d = d0 > 0 ? d0 + bonus : d0;
     const before = w.standing[h];
     w.standing[h] = Math.max(0, Math.min(100, before + d));
     if (w.standing[h] !== before) out.push({ house: h, delta: w.standing[h] - before });
@@ -157,7 +172,8 @@ export const bump = (k: string) => { const w = world(); w.mem[k] = (w.mem[k] ?? 
  * Chance to be caught (%): base minus skill, plus 8 for each earlier catch in this village,
  * plus 25 if the target is watchful, clamped to 5-95.
  */
-export function catchChance(base: number, skill: number, watched: boolean) {
+export function catchChance(base: number, skill: number, watched: boolean, kind: 'pick' | 'steal' = 'steal') {
+  base -= kind === 'pick' ? (perk('shadow_fingers') ? 15 : 0) : (perk('shadow_step') ? 15 : 0);
   const prior = recall('caught') * 8;
   return Math.max(5, Math.min(95, Math.round(base - (skill - 5) * 3 + prior + (watched ? 25 : 0))));
 }

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { perk, train, weaponClass } from '../systems/sky';
 import { elowenFights, type Crime, type Fighter } from '../systems/crime';
 import { Controls } from '../core/controls';
 import { Sfx } from '../core/audio';
@@ -18,7 +19,7 @@ import { clock, skyTint, SEASON_TINT } from '../systems/time';
 import { alive, bandits, girlUnit, heroUnit, hurt, skillOf, strike, type Hit, type Unit } from '../systems/battle';
 
 type Kind = 'field' | 'road' | 'ordeal';
-type Ordeal = { opp: Fighter; champ: Fighter | null; crime: Crime };
+type Ordeal = { opp: Fighter; champ: Fighter | null; crime: Crime; poisoned?: boolean };
 const fighter = (f: Fighter, side: 'party' | 'foe', tex: string): Unit => ({ id: side === 'party' ? 'hero' : 'brute', name: f.name, role: side === 'party' ? 'Knight' : 'Tank', side, tex, hp: 30 + f.lvl * 7, maxHp: 30 + f.lvl * 7, atk: Math.round(4 + f.lvl * 1.6), def: Math.floor(f.lvl / 2), spd: 4 + Math.floor(f.lvl / 2), crit: 8, st: { bleed: 0, stun: 0, guard: false, rally: 0, weak: 0 }, cd: 0 });
 type Pending = { kind: 'menu'; n: number; idx: number; resolve: (i: number) => void; cancel: boolean } | { kind: 'target'; list: Unit[]; idx: number; resolve: (u: Unit | null) => void };
 
@@ -44,9 +45,11 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private ordeal?: Ordeal;
+  private fx8 = { firstMelee: true, firstShot: true, skirmish: false, riposte: false };
   init(data: { kind?: Kind; ordeal?: Ordeal }) {
     this.kind = data.kind ?? 'field';
     this.ordeal = data.ordeal;
+    this.fx8 = { firstMelee: true, firstShot: true, skirmish: false, riposte: false };
     this.spr.clear();
     this.bars.clear();
     this.pending = null;
@@ -155,6 +158,7 @@ export class BattleScene extends Phaser.Scene {
   // ---------- flow ----------
   private async run() {
     await this.wait(500);
+    await this.skyOpening();
     if (this.kind === 'ordeal') {
       const od = this.ordeal!;
       await this.say(`The Ordeal of Steel. ${od.champ ? `${od.champ.name} fights in your name` : 'You fight in your own name'} against ${od.opp.name}. Steel decides.`);
@@ -205,15 +209,23 @@ export class BattleScene extends Phaser.Scene {
       const items = Object.entries(world().inv).filter(([id, n]) => n > 0 && itemById(id).kind === 'consumable');
       const opts = ['Attack', u.cd > 0 ? `${sk.name} (${u.cd})` : sk.name, 'Defend', `Item${items.length ? '' : ' (none)'}`];
       if (this.mounted) opts.push(this.chargeCd > 0 ? `Charge (${this.chargeCd})` : 'Charge');
+      if (perk('hawk_volley') && weaponClass(world().weapon) === 'hawk') opts.push(`Volley (${world().inv.arrow ?? 0} arrows)`);
       if (this.chargeCd > 0) this.chargeCd--;
       await this.say(`${u.name}: choose a command.`, 0);
       const c = await this.menu(opts, false);
       if (c === 0) {
         const t = await this.target(this.foes());
         if (!t) continue;
-        await this.lunge(u, t);
-        this.report(u, strike(u, t), 'strikes');
+        await this.attack(u, t);
         useStat('brawn', 0.05);
+        return this.afterHits();
+      }
+      if (opts[c]?.startsWith('Volley')) {
+        if ((world().inv.arrow ?? 0) < 2) { Sfx.deny(); await this.say('A volley needs at least 2 arrows.', 900); continue; }
+        addItem('arrow', -2);
+        await this.say(`${u.name} looses a volley!`, 500);
+        for (const f of this.foes()) { this.report(u, strike(u, f, 0.6), 'volleys'); await this.wait(160); }
+        const note = train('hawk', 0.3); if (note) await this.say(note, 900);
         return this.afterHits();
       }
       if (c === 1) {
@@ -246,17 +258,32 @@ export class BattleScene extends Phaser.Scene {
         if (!h.miss && Math.random() < 0.45) { h.target.st.stun = 1; await this.say(`${h.target.name} is trampled and stunned!`, 600); }
         return this.afterHits();
       }
-      if (c === 2) { u.st.guard = true; Sfx.thud(); await this.say(`${u.name} raises a guard.`, 700); return; }
+      if (c === 2) { u.st.guard = true; if (perk('sword_riposte')) this.fx8.riposte = true; Sfx.thud(); await this.say(`${u.name} raises a guard.${perk('sword_riposte') ? ' (Riposte ready.)' : ''}`, 700); return; }
       if (c === 3) {
         if (!items.length) { Sfx.deny(); continue; }
         const pick = await this.menu([...items.map(([id, n]) => `${itemById(id).name} ×${n}`), 'Back'], true);
         if (pick < 0 || pick >= items.length) continue;
         const it = itemById(items[pick][0]);
+        if (it.thrown) {
+          const t = it.id === 'poison' ? await this.target(this.foes()) : null;
+          if (it.id === 'poison' && !t) continue;
+          addItem(it.id, -1);
+          Sfx.whoosh();
+          if (t) { t.st.bleed = 4; t.st.weak = 2; this.pop(t, 'poisoned', '#9af07a'); await this.say(`${u.name} throws a Poison Vial. ${t.name} bleeds and weakens.`, 900); }
+          else { for (const f of this.foes()) { hurt(f, 9); this.pop(f, '9', '#ff9a4a'); } this.cameras.main.shake(200, 0.008); await this.say(`${u.name} hurls a Fire Flask! Flames wash over every foe.`, 900); }
+          return this.afterHits();
+        }
         addItem(it.id, -1);
-        u.hp = Math.min(u.maxHp, u.hp + (it.heal ?? 0));
+        let heal = it.heal ?? 0;
+        if (it.id === 'draught' && perk('caul_potent')) heal = Math.round(heal * 1.5);
+        if (perk('mercy')) heal = Math.round(heal * 1.5);
+        if (it.id === 'ox') { u.st.rally = 3; if (perk('br_berserk')) heal += 12; }
+        u.hp = Math.min(u.maxHp, u.hp + heal);
         if (it.id === 'bandage') u.st.bleed = 0;
-        Sfx.chime(); this.pop(u, `+${it.heal}`, '#8af08a');
-        await this.say(`${u.name} uses a ${it.name}.`, 800);
+        if (perk('caul_master') && ['draught', 'ox'].includes(it.id)) { u.st.bleed = 0; u.st.weak = 0; u.st.guard = true; }
+        Sfx.chime(); if (heal) this.pop(u, `+${heal}`, '#8af08a');
+        await this.say(`${u.name} uses a ${it.name}.${it.id === 'ox' ? ' Rallied for 3 turns!' : ''}`, 800);
+        this.refresh();
         return;
       }
     }
@@ -270,8 +297,9 @@ export class BattleScene extends Phaser.Scene {
       const c = await this.menu([u.cd > 0 ? `Mend (${u.cd})` : 'Mend', 'Rally', 'Throw a stone'], false, u.cd > 0 || hero.hp > hero.maxHp * 0.6 ? 2 : 0);
       if (c === 0) {
         if (u.cd > 0) { Sfx.deny(); continue; }
-        u.cd = 2; hero.hp = Math.min(hero.maxHp, hero.hp + 10); hero.st.bleed = 0;
-        Sfx.chime(); this.pop(hero, '+10', '#8af08a');
+        const mend = perk('mercy') ? 15 : 10;
+        u.cd = 2; hero.hp = Math.min(hero.maxHp, hero.hp + mend); hero.st.bleed = 0;
+        Sfx.chime(); this.pop(hero, `+${mend}`, '#8af08a');
         return this.say('She binds your wounds. +10 HP, bleeding stopped.', 900);
       }
       if (c === 1) { hero.st.rally = 2; Sfx.shimmer(); return this.say('She shouts encouragement. Your attacks hit 30% harder for 2 turns.', 1000); }
@@ -372,7 +400,7 @@ export class BattleScene extends Phaser.Scene {
     }
     Sfx.chime();
     const xp = this.kind === 'field' ? 120 : 45;
-    const coin = this.kind === 'field' ? 15 : 6 + Math.floor(Math.random() * 6);
+    const coin = (this.kind === 'field' ? 15 : 6 + Math.floor(Math.random() * 6)) + (perk('hawk_hunt') ? 3 : 0);
     const lv = gainXp(xp);
     Coin.add(coin);
     addItem('trinket', 1);
@@ -428,6 +456,59 @@ export class BattleScene extends Phaser.Scene {
     Save.checkpoint('ch3_homeland');
     await ui.card('You have fallen', 'The Ordeal of Steel has judged you. Your story ends here.', 3000);
     this.scene.start('Title');
+  }
+
+  /** Round 8: stars that act as a battle opens. */
+  private async skyOpening() {
+    const hero = this.units.find((u) => u.id === 'hero')!;
+    if (perk('bear_roar')) { hero.st.rally = 2; this.pop(hero, 'War Roar!', '#ffd070'); }
+    if (perk('shadow_ambush')) for (const f of this.foes()) if (Math.random() < 0.3) { f.st.stun = 1; this.pop(f, 'ambushed', '#c8a0ff'); }
+    if (this.ordeal?.poisoned) for (const f of this.foes()) { f.st.bleed = 4; f.st.weak = 2; this.pop(f, 'poisoned cup', '#9af07a'); }
+    this.refresh();
+  }
+
+  /** A basic attack, shaped by the Night Sky. Bows use arrows; melee trains the Sword or the Bear. */
+  private async attack(u: Unit, t: Unit) {
+    const cls = weaponClass(world().weapon);
+    let bow = cls === 'hawk';
+    if (bow && !(world().inv.arrow ?? 0)) { bow = false; await this.say('Out of arrows! You swing the bow like a club.', 700); }
+    let mult = bow ? 1 : cls === 'hawk' ? 0.5 : 1;
+    let atkB = 0, critB = 0, sure = false;
+    if (bow) {
+      if (!(perk('hawk_fletch') && Math.random() < 0.5)) addItem('arrow', -1);
+      if (perk('hawk_draw')) atkB += 3;
+      if (perk('br_silent') && this.fx8.firstShot) sure = true;
+      this.fx8.firstShot = false;
+    } else {
+      if (this.fx8.riposte) { mult *= 2; this.fx8.riposte = false; this.pop(u, 'Riposte!', '#ffe08a'); }
+      if (this.fx8.skirmish) { mult *= 1.5; this.fx8.skirmish = false; }
+      if (perk('bear_last') && cls === 'bear' && u.hp < u.maxHp * 0.25) mult *= 1.5;
+      if (perk('sword_duel') && this.foes().length === 1) critB += 15;
+      if (perk('sword_master') && this.fx8.firstMelee) sure = true;
+      this.fx8.firstMelee = false;
+    }
+    if (perk('cruel') && t.hp < t.maxHp / 2) mult *= 1.2;
+    await this.lunge(u, t, bow ? 0.25 : 0.55);
+    const saved = { atk: u.atk, crit: u.crit };
+    u.atk += atkB; u.crit = sure ? 100 : u.crit + critB;
+    const h = strike(u, t, mult, bow ? { sure } : sure ? { sure } : {});
+    u.atk = saved.atk; u.crit = saved.crit;
+    this.report(u, h, bow ? 'shoots' : 'strikes');
+    if (h.miss) return;
+    if (h.crit && ((bow && perk('hawk_master')) || (cls === 'bear' && perk('bear_master')))) { const x = Math.round(h.dmg / 3); hurt(h.target, x); this.pop(h.target, `+${x}`, '#ffb060'); }
+    if (bow) {
+      if ((perk('hawk_pin') && Math.random() < 0.3) || sure) { h.target.st.stun = 1; await this.say(`${h.target.name} is pinned and stunned!`, 600); }
+      if (perk('br_skirmish')) this.fx8.skirmish = true;
+    } else if (cls === 'sword') {
+      if (perk('sword_cut') && Math.random() < 0.3) { h.target.st.bleed = 2; this.pop(h.target, 'bleed', '#e05050'); }
+      if (perk('sword_flurry') && Math.random() < 0.25 && alive(h.target)) { await this.wait(200); this.report(u, strike(u, h.target, 0.8), 'strikes again'); }
+    } else if (cls === 'bear') {
+      if (perk('bear_crush') && Math.random() < 0.3) { h.target.st.stun = 1; await this.say(`${h.target.name} reels, stunned!`, 600); }
+      const other = this.foes().find((f) => f !== h.target);
+      if (perk('bear_cleave') && other) { await this.wait(200); this.report(u, strike(u, other, 0.5), 'cleaves'); }
+    }
+    const note = train(bow ? 'hawk' : cls === 'hawk' ? 'sword' : cls, 0.25);
+    if (note) await this.say(note, 1000);
   }
 
   // ---------- helpers ----------
