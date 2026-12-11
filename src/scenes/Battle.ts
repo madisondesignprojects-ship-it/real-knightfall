@@ -47,6 +47,9 @@ export class BattleScene extends Phaser.Scene {
   private staBar?: Phaser.GameObjects.Rectangle;
   private staTxt?: Phaser.GameObjects.Text;
   private curBase = { x: 0, y: 0 };
+  private camBase?: { z: number; x: number; y: number };
+  /** The camera at rest (the render scale sets its zoom, so cinematic moves are relative to it). */
+  private rest() { const c = this.cameras.main; if (!this.camBase) this.camBase = { z: c.zoom, x: c.midPoint.x, y: c.midPoint.y }; return this.camBase; }
   private skip = false;
 
   constructor() {
@@ -356,8 +359,8 @@ export class BattleScene extends Phaser.Scene {
     this.cameras.main.shake(h.crit ? 220 : 130, h.crit ? 0.014 : 0.006);
     if (h.crit) this.cameras.main.flash(90, 255, 240, 200, false);
     // Round 10 (XIV): punch-in on every hit, slow-motion on crits, a coloured burst
-    { const cam = this.cameras.main; cam.zoomTo(h.crit ? 1.14 : 1.05, 110); cam.pan(s.x, s.y - 80, 110);
-      this.time.delayedCall(h.crit ? 420 : 220, () => { cam.zoomTo(1, 280, 'Sine.out'); cam.pan(GAME_W / 2, GAME_H / 2, 280, 'Sine.out'); });
+    { // screen-space battle camera: punch the target sprite instead of zooming the view
+      this.tweens.add({ targets: s, scaleX: s.scaleX * (h.crit ? 1.12 : 1.06), scaleY: s.scaleY * (h.crit ? 0.9 : 0.95), duration: 70, yoyo: true });
       if (h.crit) { this.tweens.timeScale = 0.3; this.time.delayedCall(160, () => { this.tweens.timeScale = 1; }); }
       const bc = a.side === 'party' && /^[A-Z]/.test(verb) ? houseById(Save.data.hero!.house).glow : h.crit ? 0xffe070 : 0xff8060;
       this.fxBurst(s.x, s.y - 70, { speed: { min: 80, max: h.crit ? 320 : 200 }, scale: { start: 3, end: 0 }, lifespan: 500, quantity: h.crit ? 40 : 18, tint: bc, blendMode: 'ADD', emitting: false }, h.crit ? 40 : 18); }
@@ -439,8 +442,9 @@ export class BattleScene extends Phaser.Scene {
       await new Promise<void>((r) => this.tweens.add({ targets: hero, x: 760, duration: 900, onComplete: () => r() }));
       // Round 10 (VII): a quieter, closer rescue
       Music.area('home');
-      const cam = this.cameras.main;
-      cam.pan(790, 340, 1200, 'Sine.inOut'); cam.zoomTo(1.45, 1200, 'Sine.inOut');
+      const vg = this.add.graphics().setDepth(400).setAlpha(0);
+      for (let i = 0; i < 14; i++) vg.lineStyle(26, 0x000000, 0.07).strokeRect(i * 13, i * 13, GAME_W - i * 26, GAME_H - i * 26);
+      this.tweens.add({ targets: vg, alpha: 1, duration: 1200 });
       this.add.particles(820, 380, 'mote', { x: { min: -60, max: 60 }, y: { min: -80, max: 20 }, lifespan: 2600, speedY: { min: -12, max: -4 }, scale: { min: 1, max: 2 }, alpha: { start: 0.7, end: 0 }, tint: 0xffe0a0, frequency: 120 });
       await this.say('The girl is tied to the cart wheel. She is small, and shaking, and trying very hard not to cry.', 2400);
       await this.say('She flinches when she sees your blade.', 1600);
@@ -454,7 +458,7 @@ export class BattleScene extends Phaser.Scene {
       const d = await this.menu(['Hold her until the shaking stops', '“We need to move. More may come.”'], false);
       if (d === 0) { changeTrust(4); await this.say('You hold her. Somewhere a bird starts singing again, as if it had been waiting.', 2600); }
       else await this.say('She nods, wipes her face on her cloak, and gets up. Brave. Too brave for her age.', 2400);
-      cam.zoomTo(1, 900, 'Sine.inOut'); cam.pan(GAME_W / 2, GAME_H / 2, 900, 'Sine.inOut');
+      this.tweens.add({ targets: vg, alpha: 0, duration: 900 });
       g.setFrame(FRAME.side).setFlipX(true);
       await this.say('“I’m Elowen. Will you take me home?”', 2000);
       await this.say('Elowen has joined you as a support companion.', 1600);
