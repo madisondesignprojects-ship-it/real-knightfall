@@ -236,6 +236,7 @@ export class UIScene extends Phaser.Scene {
     this.typed = prompt.length;
     this.boxText.setText(prompt);
     this.arrow.setVisible(false);
+    this.choiceTexts?.forEach((t) => t.destroy()); // never leave an older menu on screen
     this.choiceTexts = options.map((o, i) =>
       this.add.text(GAME_W - 110, 380 - (options.length - i) * 44, o, {
         fontFamily: FONT_UI, fontSize: '24px', color: COLORS.paper, backgroundColor: '#15121fee', padding: { x: 16, y: 6 },
