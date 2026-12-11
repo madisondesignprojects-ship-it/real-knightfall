@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { ghostFree, markDeed, perk, train } from '../../systems/sky';
 import { HIRELINGS, roll, accuser, chainCaptives, chainUnlocked, changeTrust, elowenReact, hirePrice, inspireChance, trust, trustLabel, volunteer, type Crime, type Fighter } from '../../systems/crime';
 import { currentLand, ownHouse, setLand } from '../../systems/travel';
+import { hangSign, type BuildingType } from '../../art/signs';
 import { RoomScene, type Interactable } from '../../systems/room';
 import { Sfx } from '../../core/audio';
 import { Music, Recorded } from '../../core/audiofiles';
@@ -52,6 +53,8 @@ export class HomelandScene extends RoomScene {
   private visiting = false;
   private gTarget?: { x: number; y: number };
   private gIdle = 0;
+  private barricade?: { g: Phaser.GameObjects.Graphics; wall: Phaser.Geom.Rectangle };
+  private campKnown() { return !!recall('metElder') || recall('villagerTalks') > 0 || !!recall('roadWins'); }
   private girlThing?: Interactable;
 
   constructor() {
@@ -93,6 +96,10 @@ export class HomelandScene extends RoomScene {
     const L = (g: Phaser.GameObjects.Image) => this.sky.addLight(g);
     const cottage = (x: number, v: number) => { this.add.image(x, 102, `hl_cottage${v}`).setOrigin(0.5, 1).setDepth(102); this.wall(x - 24, 92, 48, 10); L(light(this, x - 14, 82, 0.18, 0xffc060, 0.5, 0.1)); L(light(this, x + 16, 82, 0.18, 0xffc060, 0.5, 0.1)); };
     cottage(50, 0); cottage(130, 1); cottage(320, 0); cottage(410, 1);
+    // Round 10: every building has a type and a picture sign
+    const types: BuildingType[][] = [['home', 'alchemist', 'inn', 'blacksmith'], ['stable', 'temple', 'inn', 'guard']];
+    [50, 130, 320, 410].forEach((x, i) => hangSign(this, x + 13, 70, types[this.visiting ? 1 : 0][i]));
+    hangSign(this, 236, 76, 'store', 105);
     // Round 6: chimney smoke drifting with the wind
     for (const x of [50, 130, 320, 410]) this.add.particles(x + 12, 58, 'mote', { speedY: { min: -9, max: -5 }, speedX: { min: 2, max: 6 }, scale: { start: 1.2, end: 3.5 }, alpha: { start: 0.35, end: 0 }, lifespan: 4200, frequency: 420, tint: 0xd8d4d0 }).setDepth(101);
     this.add.image(220, 104, 'hl_stall').setOrigin(0.5, 1).setDepth(104); this.wall(198, 96, 44, 8);
@@ -188,6 +195,16 @@ export class HomelandScene extends RoomScene {
     this.things.push({ x: 147, y: 146, r: 14, hintY: 112, use: () => this.brew('the herbalist’s still') });
     this.add.image(1040, 148, 'hl_fire').setOrigin(0.5, 1).setDepth(148).setScale(0.8);
     this.things.push({ x: 1040, y: 148, r: 13, hintY: 124, use: () => this.brew('your campfire') });
+    // Round 10 (X): the bandit camp sits in its own clearing past a barricade, closed until the village tells you about it
+    if (!this.campKnown()) {
+      const bg = this.add.graphics().setDepth(150);
+      for (let i = 0; i < 6; i++) { bg.fillStyle(0x5a3a22, 1).fillRect(1072 + (i % 2) * 3, 100 + i * 8, 10, 4); bg.fillStyle(0x3a2414, 1).fillRect(1072 + (i % 2) * 3, 104 + i * 8, 10, 1); }
+      const wr = new Phaser.Geom.Rectangle(1070, 96, 16, 60);
+      this.walls.push(wr);
+      const tg: Interactable = { x: 1062, y: 126, r: 16, hintY: 96, enabled: () => !this.campKnown(), use: () => this.say('A barricade of felled trees blocks the path east. Smoke rises beyond it. Someone in the village might know who is out there.') };
+      this.things.push(tg);
+      this.barricade = { g: bg, wall: wr };
+    }
     // Round 7: the hidden Chain Camp, tucked behind the rocks at the far end of the wilds
     this.add.image(1216, 146, 'hl_tent').setOrigin(0.5, 1).setDepth(146).setScale(0.8).setTint(0x7a6a6a);
     this.add.image(1196, 148, 'hl_fire').setOrigin(0.5, 1).setDepth(148).setScale(0.7).setAlpha(0.8);
@@ -911,6 +928,7 @@ export class HomelandScene extends RoomScene {
       }
       this.girl.setDepth(this.girl.y);
     }
+    if (this.barricade && this.campKnown()) { const b = this.barricade; this.barricade = undefined; this.walls = this.walls.filter((w) => w !== b.wall); this.tweens.add({ targets: b.g, alpha: 0, duration: 800 }); }
     if (!this.busy && !this.ui.talking && Controls.key('KeyI')) { Sfx.select(); openOverlay(this, 'Bag'); }
     if (this.player.x > HW - 10 || this.player.x < 8) {
       if (!this.busy && !recall('edgeNote')) { remember('edgeNote'); this.run(() => this.say('The land goes on, but the rest of this homeland is not built yet.')); }

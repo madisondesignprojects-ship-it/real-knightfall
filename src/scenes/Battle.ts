@@ -1,3 +1,4 @@
+import { changeTrust } from '../systems/crime';
 import { currentCapital } from '../systems/travel';
 import Phaser from 'phaser';
 import { perk, train, weaponClass } from '../systems/sky';
@@ -354,6 +355,12 @@ export class BattleScene extends Phaser.Scene {
     if (!Recorded.pick(['hit', 'hit2'], 0.6)) Sfx.thud();
     this.cameras.main.shake(h.crit ? 220 : 130, h.crit ? 0.014 : 0.006);
     if (h.crit) this.cameras.main.flash(90, 255, 240, 200, false);
+    // Round 10 (XIV): punch-in on every hit, slow-motion on crits, a coloured burst
+    { const cam = this.cameras.main; cam.zoomTo(h.crit ? 1.14 : 1.05, 110); cam.pan(s.x, s.y - 80, 110);
+      this.time.delayedCall(h.crit ? 420 : 220, () => { cam.zoomTo(1, 280, 'Sine.out'); cam.pan(GAME_W / 2, GAME_H / 2, 280, 'Sine.out'); });
+      if (h.crit) { this.tweens.timeScale = 0.3; this.time.delayedCall(160, () => { this.tweens.timeScale = 1; }); }
+      const bc = a.side === 'party' && /^[A-Z]/.test(verb) ? houseById(Save.data.hero!.house).glow : h.crit ? 0xffe070 : 0xff8060;
+      this.fxBurst(s.x, s.y - 70, { speed: { min: 80, max: h.crit ? 320 : 200 }, scale: { start: 3, end: 0 }, lifespan: 500, quantity: h.crit ? 40 : 18, tint: bc, blendMode: 'ADD', emitting: false }, h.crit ? 40 : 18); }
     s.setTintFill(0xffffff);
     this.time.delayedCall(90, () => { s.setTintFill(0xff5040); this.time.delayedCall(60, () => s.clearTint()); });
     // Round 6: slash arc, sparks, knockback, and a house-coloured burst for skills
@@ -430,8 +437,24 @@ export class BattleScene extends Phaser.Scene {
       const g = this.children.getByName('captive') as Phaser.GameObjects.Sprite;
       const hero = this.spr.get(this.units[0])!;
       await new Promise<void>((r) => this.tweens.add({ targets: hero, x: 760, duration: 900, onComplete: () => r() }));
+      // Round 10 (VII): a quieter, closer rescue
+      Music.area('home');
+      const cam = this.cameras.main;
+      cam.pan(790, 340, 1200, 'Sine.inOut'); cam.zoomTo(1.45, 1200, 'Sine.inOut');
+      this.add.particles(820, 380, 'mote', { x: { min: -60, max: 60 }, y: { min: -80, max: 20 }, lifespan: 2600, speedY: { min: -12, max: -4 }, scale: { min: 1, max: 2 }, alpha: { start: 0.7, end: 0 }, tint: 0xffe0a0, frequency: 120 });
+      await this.say('The girl is tied to the cart wheel. She is small, and shaking, and trying very hard not to cry.', 2400);
+      await this.say('She flinches when she sees your blade.', 1600);
+      const c = await this.menu(['Kneel and lay your blade down', '“It’s all right. They’re gone.”', 'Cut the ropes quickly'], false);
+      if (c === 0) { changeTrust(6); await this.say('You kneel in the dirt and set the blade aside. Slowly, her shoulders come down from her ears.', 2400); }
+      else if (c === 1) { changeTrust(3); await this.say('“Gone?” she whispers. She looks past you at the bodies, then back at you. “…Gone.”', 2400); }
+      else await this.say('You cut fast. She shrinks back against the wheel, then realises she is free.', 2200);
       Sfx.page();
-      await this.say('You cut her bonds. She looks up at the sigil you wear: it is her house too.', 1800);
+      await this.say('You cut her bonds. She looks up at the sigil you wear: it is her house too.', 2200);
+      await this.say('For a long moment she says nothing. Then she grabs your sleeve and holds on as if the ground might fall away.', 2600);
+      const d = await this.menu(['Hold her until the shaking stops', '“We need to move. More may come.”'], false);
+      if (d === 0) { changeTrust(4); await this.say('You hold her. Somewhere a bird starts singing again, as if it had been waiting.', 2600); }
+      else await this.say('She nods, wipes her face on her cloak, and gets up. Brave. Too brave for her age.', 2400);
+      cam.zoomTo(1, 900, 'Sine.inOut'); cam.pan(GAME_W / 2, GAME_H / 2, 900, 'Sine.inOut');
       g.setFrame(FRAME.side).setFlipX(true);
       await this.say('“I’m Elowen. Will you take me home?”', 2000);
       await this.say('Elowen has joined you as a support companion.', 1600);
@@ -550,8 +573,16 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  private fxBurst(x: number, y: number, cfg: Phaser.Types.GameObjects.Particles.ParticleEmitterConfig, n: number) {
+    const e = this.add.particles(x, y, 'mote', cfg).setDepth(500);
+    e.explode(n);
+    this.time.delayedCall(1200, () => e.destroy());
+  }
+
   private pop(u: Unit, text: string, color: string) {
     const s = this.spr.get(u)!;
+    // Round 10 (XIV): healing sparkles and a soft glow
+    if (text.startsWith('+')) { this.fxBurst(s.x, s.y - 40, { x: { min: -30, max: 30 }, speedY: { min: -90, max: -40 }, scale: { start: 2.5, end: 0 }, lifespan: 900, quantity: 24, tint: [0x8af08a, 0xe8ffc0], blendMode: 'ADD', emitting: false }, 24); const gl = this.add.circle(s.x, s.y - 70, 60, 0x8af08a, 0.35).setBlendMode(Phaser.BlendModes.ADD); this.tweens.add({ targets: gl, alpha: 0, scale: 1.6, duration: 700, onComplete: () => gl.destroy() }); }
     const big = text.endsWith('!');
     const t = this.add.text(Math.round(s.x + Phaser.Math.Between(-12, 12)), Math.round(s.y - 150), text, { fontFamily: FONT_UI, fontSize: big ? '40px' : '30px', color, stroke: '#1a0c10', strokeThickness: 6 }).setOrigin(0.5).setDepth(50).setScale(0.4);
     this.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.out' });

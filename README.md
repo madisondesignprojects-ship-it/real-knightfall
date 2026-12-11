@@ -113,3 +113,15 @@ Everything here that the scripts leave open is a labelled placeholder and is lis
 - **World map (`src/scenes/ch4/WorldMap.ts`, `src/systems/travel.ts`)**: an illustrated parchment map of all six lands and capitals with roads. Travel costs game hours (a horse halves them) and may bring a road event (pilgrim, Baylor/Sisaliss caravan quarrel, Red Hand ambush battle, campfire herbs). The Greyfall stays fog.
 - **Other lands**: the homeland scene now runs in "visitor mode" for any house: its biome, its music (`land_*`), its village, merchant, and a guard who greets you by standing (and the Baylor/Sisaliss rivalry). Other rulers receive you only at standing 70+; envoy letters are delivered to the gate captain.
 - Codex: The Six Capitals, The World Map.
+
+## Round 10: fixes, fullscreen, stamina, a new font
+
+- Fixes from Jacob's list: book title and prompt fit (I); Mom's note disappears once pocketed (II); typing a name works in fullscreen (III); battle menus fit the panel in one or two columns (IV, XV); battle messages stay longer and Enter/click moves on (V); the target arrow sits over the chosen foe (VI); three-line dialogue fits (IX); no "Sergeant" titles, and Oswin's toll line no longer names an absent guard (XI); readable digits with the new font (XII); the redcap patch is out from under the tree (XIII); Elowen talks to you with real choices and is smaller and blonde (XVI); flat-fronted female figures (XVII); the coin and clock sit below the top-right buttons (XVIII); Elowen walks smoothly with a walk cycle (XIX); the world map always shows its selection ring (XX); Durrah's banners hang from towers, gate and keep (XXI).
+- Fullscreen: F no longer toggles it; in Edge/Chrome, Esc goes to the game's pause menu while fullscreen (keyboard lock). Safari can't block Esc.
+- Map posts with "E: Map" at both ends of every land and capital, and they win over Elowen when you stand at them. A choice menu can no longer stay on screen or stack.
+- Stamina (VIII): house skills cost 4, the Charge 3; +1 each turn, +3 on Defend. Gold bar under your HP.
+- Foreign lands: Oswin and the Baylor/Sisaliss well quarrel stay in your homeland. Every other land has its own local event, well, elder and villager lines, and standing goes to the house that owns the land.
+- Rescue scene (VII): closer camera, gentle music, choices that build Elowen's trust. Combat (XIV): punch-in zoom on hits, slow-motion crits, coloured bursts, healing sparkles.
+- The bandit camp (X) sits past a barricade that opens once the village has told you about the bandits.
+- Buildings have types and hanging picture signs (blacksmith, alchemist, inn, store, temple, guard house, stable, home).
+- Font: **Marcellus** by Astigmatic (SIL Open Font License 1.1), self-hosted in `public/fonts`.

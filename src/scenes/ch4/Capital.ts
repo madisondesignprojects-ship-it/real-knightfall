@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { RoomScene } from '../../systems/room';
+import { hangSign, type BuildingType } from '../../art/signs';
 import { Sfx } from '../../core/audio';
 import { Music } from '../../core/audiofiles';
 import { Save } from '../../core/save';
@@ -92,6 +93,8 @@ export class CapitalScene extends RoomScene {
     g.fillStyle(0x1a1220, 1).fillRect(70, 62, 30, 40).fillCircle(85, 62, 15);
     // market: houses, stalls, fountain, lanterns
     for (const [x, v] of [[150, 0], [230, 1], [420, 0], [560, 1]] as const) { this.add.image(x, 102, `hl_cottage${v}`).setOrigin(0.5, 1).setDepth(102); this.wall(x - 24, 92, 48, 10); light(this, x - 14, 82, 0.18, 0xffc060, 0.5, 0.1); }
+    (['blacksmith', 'inn', 'temple', 'guard'] as BuildingType[]).forEach((t, i) => hangSign(this, [150, 230, 420, 560][i] + 13, 70, t));
+    hangSign(this, 372, 80, 'store', 109);
     for (const x of [300, 360, 480]) { this.add.image(x, 108, 'hl_stall').setOrigin(0.5, 1).setDepth(108).setTint(x === 360 ? 0xffe0c0 : 0xffffff); this.wall(x - 22, 100, 44, 8); }
     this.add.image(268, 136, 'hl_well').setOrigin(0.5, 1).setDepth(136).setScale(1.3).setTint(0xd8e8ff); this.wall(254, 128, 28, 7);
     this.add.particles(268, 112, 'dot', { speedY: { min: -14, max: -8 }, speedX: { min: -5, max: 5 }, gravityY: 30, lifespan: 900, frequency: 70, tint: 0xbfe0ff, alpha: { start: 0.8, end: 0 } }).setDepth(137);
