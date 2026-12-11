@@ -266,7 +266,7 @@ export class UIScene extends Phaser.Scene {
     this.tweens.killTweensOf(this.objText);
     this.objText.setAlpha(0).setX(10);
     this.tweens.add({ targets: this.objText, alpha: 1, x: 28, duration: 600, ease: 'Sine.out' });
-    this.tweens.add({ targets: this.objText, alpha: 0.55, delay: 5000, duration: 1200 });
+    this.tweens.add({ targets: this.objText, alpha: 0.85, delay: 5000, duration: 1200 });
   }
 
   clearObjective() {

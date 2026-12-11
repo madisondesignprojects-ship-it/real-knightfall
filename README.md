@@ -91,3 +91,10 @@ Everything here that the scripts leave open is a labelled placeholder and is lis
 - Combat animation: wind-up lunges, slash arcs, flashes, knockback, crit flash, sparks, skill bursts, bleed and stun particles, toppling deaths with dust, mounted charge afterimages.
 - Music: per-area CC0 playlists with silence between tracks (see audio-licenses/LICENSES.md); the bass after character creation is untouched (music fades out for it).
 - Foot shadows fixed (the texture was being overwritten by the shadow-figure character); trees joined trunk-to-canopy; brighter prison; fireflies, wildflowers, richer dialogue panels.
+
+## Round 7: a bigger Chapter 2 with better direction
+- New walkable cavern `src/scenes/ch2/Hollow.ts` (1360x240, about four screens wide) between the hole and the title prompt. In the hole, looking up shows the light is too high; a crack opens in the east wall and leads into the Hollow Beneath the Page.
+- Areas: the Hollow Beneath the Page, the Lost Room (paper echoes of Chapter 1: fridge with leftover pizza, backwards alarm clock, school bag, flickering TV, Mom's note), the Hall of Six Banners (one alcove per house sigil and motto), the ink river with a bridge of pages and Quill the Margin-Keeper (choices; remembers your answer), the Far Bank, and the Well of Light (look up to reach "How will they write your story?").
+- Five torn pages to find (three are secrets), each a scrap of what's coming. Find all five and Quill gives you a ribbon.
+- Direction: HUD objective line stays readable, a gold chevron over the next goal, an arrow beside the player when the goal is far or off screen, lantern-lit path, signposts, area title cards, and the Well's light visible from far off.
+- Checkpoint `ch2_hollow`. Art in `src/art/hollow.ts`, guide in `src/systems/guide.ts`, title prompt in `src/scenes/ch2/prompt.ts`.

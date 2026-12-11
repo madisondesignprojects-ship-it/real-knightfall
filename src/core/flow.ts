@@ -11,6 +11,7 @@ export const ROUTES: Record<string, [string, object?]> = {
   ch1_bedroom_after: ['Bedroom', { phase: 'after' }],
   ch1_book: ['BookOpen'],
   ch2_hole: ['Hole'],
+  ch2_hollow: ['Hollow'],
   ch2_creation: ['Creation'],
   ch2_bookfall: ['BookFall'],
   ch2_done: ['Battle', { kind: 'field' }],
