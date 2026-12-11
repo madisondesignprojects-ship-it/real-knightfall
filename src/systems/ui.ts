@@ -270,6 +270,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   clearObjective() {
+    this.tweens.killTweensOf(this.objText);
     this.tweens.add({ targets: this.objText, alpha: 0, duration: 400 });
   }
 

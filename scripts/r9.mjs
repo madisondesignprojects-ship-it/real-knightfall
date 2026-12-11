@@ -21,6 +21,7 @@ await pg.evaluate(([core, side]) => localStorage.setItem('knightfall.save.v1', J
 await pg.reload(); await sleep(Number(process.env.LOADWAIT || 9000)); await press('Enter'); await sleep(1500); await press('Enter');
 console.log('homeland', await waitScene('Homeland'));
 await sleep(3000); await lines();
+await kf(`${S('Homeland')}.player.setPosition(40, 132)`); await sleep(400);
 console.log('objective', await kf(`${S('UI')}.objText?.text ?? ''`));
 await kf(`void ${S('Homeland')}.run(() => ${S('Homeland')}.roadPost())`); await sleep(800); await lines(); await press('Enter');
 console.log('map', await waitScene('WorldMap', 10)); await sleep(1500);
