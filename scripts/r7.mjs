@@ -14,9 +14,9 @@ const waitScene = async (n, s = 30) => { for (let i = 0; i < s * 2; i++) { if ((
 const drain = async () => { for (let i = 0; i < 30; i++) { if (!(await kf('window.__kf.talking()'))) return; await press('Enter'); await sleep(350); } };
 await pg.goto(BASE);
 await pg.evaluate(() => localStorage.setItem('knightfall.save.v1', JSON.stringify({ v: 1, checkpoint: 'ch2_hole', flags: {}, savedAt: 1 })));
-await pg.reload(); await sleep(5000); await press('Enter');
+await pg.reload(); await sleep(12000); await press('Enter');
 console.log('hole', await waitScene('Hole'), await kf('window.__kf.scene()'));
-await sleep(3500); await press('ArrowRight', 300); await sleep(1500);
+await sleep(6000); await press('ArrowRight', 300); await sleep(2000);
 await kf(`${S('Hole')}.player.setPosition(160, 130)`); await sleep(300);
 await press('KeyE'); await sleep(800); console.log('busy', await kf(`${S('Hole')}.busy`)); if (!(await kf(`${S('Hole')}.busy`))) { await press('Enter'); } await sleep(5000); await drain(); await sleep(2500);
 await pg.screenshot({ path: OUT + 'r7_hole_crack.png' });

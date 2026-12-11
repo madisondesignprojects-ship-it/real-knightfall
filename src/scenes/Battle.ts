@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { elowenFights, type Crime, type Fighter } from '../systems/crime';
 import { Controls } from '../core/controls';
 import { Sfx } from '../core/audio';
 import { Music, Recorded } from '../core/audiofiles';
@@ -12,11 +13,13 @@ import { makeNpcs } from '../art/npcs';
 import { grade } from '../fx/hd2d';
 import { UIScene } from '../systems/ui';
 import { gainXp, useStat } from '../systems/progress';
-import { Coin, addItem, bump, itemById, recall, remember, world } from '../systems/world';
+import { Coin, addItem, bump, deed, itemById, recall, remember, world } from '../systems/world';
 import { clock, skyTint, SEASON_TINT } from '../systems/time';
 import { alive, bandits, girlUnit, heroUnit, hurt, skillOf, strike, type Hit, type Unit } from '../systems/battle';
 
-type Kind = 'field' | 'road';
+type Kind = 'field' | 'road' | 'ordeal';
+type Ordeal = { opp: Fighter; champ: Fighter | null; crime: Crime };
+const fighter = (f: Fighter, side: 'party' | 'foe', tex: string): Unit => ({ id: side === 'party' ? 'hero' : 'brute', name: f.name, role: side === 'party' ? 'Knight' : 'Tank', side, tex, hp: 30 + f.lvl * 7, maxHp: 30 + f.lvl * 7, atk: Math.round(4 + f.lvl * 1.6), def: Math.floor(f.lvl / 2), spd: 4 + Math.floor(f.lvl / 2), crit: 8, st: { bleed: 0, stun: 0, guard: false, rally: 0, weak: 0 }, cd: 0 });
 type Pending = { kind: 'menu'; n: number; idx: number; resolve: (i: number) => void; cancel: boolean } | { kind: 'target'; list: Unit[]; idx: number; resolve: (u: Unit | null) => void };
 
 /** Turn-based party battle (build order Step 5). 'field' = the opening battle; 'road' = repeatable bandits on the road. */
@@ -40,8 +43,10 @@ export class BattleScene extends Phaser.Scene {
     super('Battle');
   }
 
-  init(data: { kind?: Kind }) {
+  private ordeal?: Ordeal;
+  init(data: { kind?: Kind; ordeal?: Ordeal }) {
     this.kind = data.kind ?? 'field';
+    this.ordeal = data.ordeal;
     this.spr.clear();
     this.bars.clear();
     this.pending = null;
@@ -81,10 +86,11 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.add({ targets: sun, alpha: 0.35, duration: 2400, yoyo: true, repeat: -1 });
 
     // units
-    const party: Unit[] = [heroUnit(hero.house, hero.name)];
+    const od = this.kind === 'ordeal' ? this.ordeal : undefined;
+    const party: Unit[] = [od?.champ ? fighter(od.champ, 'party', 'npc_traveller') : heroUnit(hero.house, hero.name)];
     if (this.mounted) { party[0].atk += 2; party[0].spd += 2; }
-    if (this.kind === 'road' && world().companion) party.push(girlUnit());
-    this.units = [...party, ...bandits(this.kind)];
+    if (this.kind === 'road' && world().companion && elowenFights()) party.push(girlUnit());
+    this.units = [...party, ...(od ? [fighter(od.opp, 'foe', 'npc_guard')] : bandits(this.kind === 'ordeal' ? 'road' : this.kind))];
     const place = (u: Unit, i: number) => {
       const foe = u.side === 'foe';
       const x = foe ? 640 + i * 90 : 330 - i * 100;
@@ -149,7 +155,10 @@ export class BattleScene extends Phaser.Scene {
   // ---------- flow ----------
   private async run() {
     await this.wait(500);
-    await this.say(this.kind === 'field'
+    if (this.kind === 'ordeal') {
+      const od = this.ordeal!;
+      await this.say(`The Ordeal of Steel. ${od.champ ? `${od.champ.name} fights in your name` : 'You fight in your own name'} against ${od.opp.name}. Steel decides.`);
+    } else await this.say(this.kind === 'field'
       ? 'You wake in a field, bound, as two men of the Red Hand, Gorran Half-Ear and Vesk the Knife, argue over a cart. A little girl is tied beside it. Your bonds give. Fight!'
       : this.mounted ? 'Bandits block the road! You meet them in the saddle. (Mounted: +2 attack, +2 speed, Charge.)' : 'The Red Hand blocks the road!');
     let round = 1;
@@ -341,6 +350,7 @@ export class BattleScene extends Phaser.Scene {
 
   private async finish(won: boolean) {
     this.cursor.setVisible(false);
+    if (this.kind === 'ordeal') return this.ordealEnd(won);
     if (!won) {
       if (this.kind === 'field') {
         await this.say('You fall, but the book is not finished with you. The page turns back.', 1800);
@@ -394,6 +404,30 @@ export class BattleScene extends Phaser.Scene {
       if (c === 0) { bump('captives'); await this.say('You bind the bandit. The gate guard will decide what happens to them.', 1600); }
       this.scene.start('Homeland', { at: 'wild' });
     }
+  }
+
+  /** Win: cleared of the charge. Lose: death, game over (Jacob's rule). */
+  private async ordealEnd(won: boolean) {
+    const ui = UIScene.get(this);
+    const hero = Save.data.hero!;
+    if (won) {
+      Sfx.chime();
+      const w = world();
+      w.fine = 0;
+      remember('banned', 0); remember('caught', 0); remember('escaped', 0);
+      deed(hero.house, 3);
+      await this.say('The crowd roars. Steel has spoken: you are cleared of the charge. (+3 standing)', 2400);
+      Save.checkpoint('ch3_homeland');
+      this.scene.start('Homeland', { at: 'village' });
+      return;
+    }
+    Sfx.deny();
+    await this.say(this.ordeal?.champ ? 'Your champion falls. By the law of the Ordeal, so do you.' : 'You fall, and do not rise.', 2200);
+    this.cameras.main.fadeOut(1200, 0, 0, 0);
+    await this.wait(1250);
+    Save.checkpoint('ch3_homeland');
+    await ui.card('You have fallen', 'The Ordeal of Steel has judged you. Your story ends here.', 3000);
+    this.scene.start('Title');
   }
 
   // ---------- helpers ----------

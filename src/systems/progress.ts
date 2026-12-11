@@ -65,6 +65,7 @@ export const FIRST_CONSTELLATION = {
     { id: 'root', name: 'First Light', effect: 'Opens this constellation.', x: 0, y: 0, needs: [] },
     { id: 'brawn2', name: 'Star of Strength', effect: '+2 Brawn (placeholder)', x: -90, y: -70, needs: ['root'] },
     { id: 'dex2', name: 'Star of Speed', effect: '+2 Dexterity (placeholder)', x: 90, y: -70, needs: ['root'] },
+    { id: 'shackle', name: 'The Shackle Star', effect: 'A dark path: unlocks the Chain Trade. The houses and Elowen will judge you.', x: -190, y: -10, needs: ['root'] },
     { id: 'tier2', name: 'The Heavy Star', effect: 'Unlocks a stronger weapon tier: two-handed weapons.', x: 0, y: -150, needs: ['brawn2', 'dex2'] },
   ] as Star[],
 };

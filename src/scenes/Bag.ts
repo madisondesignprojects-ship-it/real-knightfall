@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GIRL } from '../core/names';
+import { trust, trustLabel } from '../systems/crime';
 import { Controls } from '../core/controls';
 import { Sfx } from '../core/audio';
 import { COLORS, FONT_TITLE, FONT_UI, GAME_H, GAME_W } from '../core/constants';
@@ -40,7 +41,7 @@ export class BagScene extends Phaser.Scene {
       this.add.text(76, 128 + i * 28, '', { fontFamily: FONT_UI, fontSize: '19px', color: COLORS.paper }).setInteractive({ useHandCursor: true })
         .on('pointerdown', () => { this.idx = i; this.use(); }));
     this.info = this.add.text(76, 128 + Math.max(1, this.ids.length) * 28 + 14, '', { fontFamily: FONT_UI, fontSize: '15px', color: '#b8b0c0', wordWrap: { width: 380 } });
-    this.add.text(76, 440, `Companion: ${w.companion ? `${GIRL.name} (support)` : '—'}`, { fontFamily: FONT_UI, fontSize: '16px', color: COLORS.paper });
+    this.add.text(76, 440, `Companion: ${w.companion ? `${GIRL.name} (support) · trust ${trustLabel()} ${trust()}/100` : '—'}`, { fontFamily: FONT_UI, fontSize: '16px', color: COLORS.paper });
 
     this.add.text(500, 100, 'House standing', { fontFamily: FONT_UI, fontSize: '16px', color: COLORS.dim });
     const own = Save.data.hero?.house;

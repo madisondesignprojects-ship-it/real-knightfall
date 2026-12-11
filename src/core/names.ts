@@ -3,7 +3,7 @@ import type { HouseId } from './houses';
 /**
  * Round 6: names for everything the scripts left open (Jacob, t399u: "I want anything with TBD
  * to be named, and make it fit the time/theme"). Medieval, and each house's people sound like
- * their culture. Two things are still held for Jacob's rules: enslaving civilians ("the Chain
+ * their culture. Round 7 built the last two held items to Jacob's rules: enslaving civilians ("the Chain
  * Trade") and trial by combat ("the Ordeal of Steel"). The scripts' deliberate mysteries
  * ("another", the cause of the Ashed) stay mysteries in-world.
  */

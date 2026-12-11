@@ -1,0 +1,55 @@
+import { chromium } from 'playwright-core';
+const BASE = process.env.BASE_URL || 'http://localhost:4174/';
+const OUT = '/workspace/knightfall/shots/live/';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
+const pg = await b.newPage({ viewport: { width: 1280, height: 720 } });
+const errors = [];
+pg.on('pageerror', (e) => errors.push(String(e)));
+pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const press = async (k, hold = 80) => { await pg.keyboard.down(k); await sleep(hold); await pg.keyboard.up(k); await sleep(150); };
+const kf = (e) => pg.evaluate(`window.__kf && (${e})`);
+const H = `window.__kf.game.scene.getScene('Homeland')`;
+const kind = () => kf(`window.__kf.game.scene.getScene('UI').pending?.kind`);
+const waitScene = async (n, s = 30) => { for (let i = 0; i < s * 2; i++) { if (((await kf('window.__kf.scene()')) || []).includes(n)) return true; await sleep(500); } return false; };
+// say-lines only: stop at a choice
+const lines = async () => { for (let i = 0; i < 30; i++) { if (!(await kf('window.__kf.talking()'))) return; if ((await kind()) === 'choose') return; await press('Enter'); await sleep(350); } };
+const pick = async (n) => { for (let i = 0; i < n; i++) await press('ArrowDown'); await press('Enter'); await sleep(400); };
+const core = { dex: 10, faith: 10, occult: 10, brawn: 10, luck: 10, vigor: 10, int: 10, poise: 10 };
+const side = { speech: 5, pickpocket: 5, sneak: 5, ranged: 5, alchemy: 5, enchanting: 5, move: 5 };
+await pg.goto(BASE);
+await pg.evaluate(([core, side]) => localStorage.setItem('knightfall.save.v1', JSON.stringify({ v: 1, checkpoint: 'ch3_homeland', flags: { fieldWon: true }, savedAt: 1, t: { min: 2 * 1440 + 11 * 60 }, hero: { body: 'boy', hair: 0, hairColor: 1, eyes: 0, eyeColor: 0, house: 'walton', name: 'Rowan' }, prog: { level: 2, xp: 0, statPoints: 0, perkPoints: 0, core, side, stars: ['root', 'shackle'], equipped: 'shortsword' }, w: { coin: 60, inv: { tonic: 1, shortsword: 1 }, weapon: 'shortsword', armor: null, standing: { baylor: 50, chosen: 50, embera: 50, mithius: 50, sisaliss: 50, walton: 60 }, mem: { arrived: 1, metElder: 1 }, companion: true, fine: 0, sv: 2, horse: { owned: false, coat: 0, riding: false } } })), [core, side]);
+await pg.reload(); await sleep(9000); await press('Enter'); await sleep(1500); await press('Enter');
+console.log('homeland', await waitScene('Homeland'));
+await sleep(3000); await lines();
+// Chain Trade: not caught
+await pg.evaluate(() => { window.__kfRoll = 0.99; });
+await kf(`void ${H}.run(() => ${H}.villagerTalk())`); await sleep(900);
+console.log('villager menu has chain', await kf(`window.__kf.game.scene.getScene('UI').pending?.options?.join('|')`));
+await pick(3); await sleep(600);
+await pg.screenshot({ path: OUT + 'r7_chain_choice.png' });
+await pick(0); await sleep(1500); await lines(); await sleep(300);
+await sleep(200); await pg.screenshot({ path: OUT + 'r7_chain_trade.png' });
+await lines(); await sleep(800);
+console.log('after chain', JSON.stringify((await kf('window.__kf.save()')).w.standing), 'mem', JSON.stringify((await kf('window.__kf.save()')).w.mem));
+// the camp
+await kf(`${H}.player.setPosition(1190, 140)`); await sleep(1500);
+await kf(`void ${H}.run(() => ${H}.chainCamp())`); await sleep(900);
+await pg.screenshot({ path: OUT + 'r7_chain_camp.png' });
+await pick(1); await sleep(800); await lines(); await sleep(1200);
+console.log('after free', JSON.stringify((await kf('window.__kf.save()')).w.standing), 'trust', (await kf('window.__kf.save()')).w.mem.trust);
+// Ordeal: inspire a champion (random 0 = success)
+await pg.evaluate(() => { window.__kfRoll = 0; });
+await kf(`void ${H}.run(() => ${H}.arrest('serious'))`); await sleep(900);
+await pick(1); await sleep(500); await lines(); await sleep(400);
+await pg.screenshot({ path: OUT + 'r7_ordeal_champion.png' });
+await pick(3); await sleep(500); await lines();
+console.log('battle', await waitScene('Battle', 10));
+await sleep(3500);
+await pg.screenshot({ path: OUT + 'r7_ordeal_battle.png' });
+await kf(`void window.__kf.game.scene.getScene('Battle').ordealEnd(false)`);
+await sleep(5200);
+await pg.screenshot({ path: OUT + 'r7_ordeal_death.png' });
+console.log('title', await waitScene('Title', 12));
+console.log('errors', JSON.stringify(errors));
+await b.close();

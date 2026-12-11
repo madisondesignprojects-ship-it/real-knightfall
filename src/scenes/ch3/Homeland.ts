@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
+import { HIRELINGS, roll, accuser, chainCaptives, chainUnlocked, changeTrust, elowenReact, hirePrice, inspireChance, trust, trustLabel, volunteer, type Crime, type Fighter } from '../../systems/crime';
 import { RoomScene, type Interactable } from '../../systems/room';
 import { Sfx } from '../../core/audio';
 import { Music, Recorded } from '../../core/audiofiles';
 import { Controls } from '../../core/controls';
 import { Save } from '../../core/save';
-import { houseById, type HouseId } from '../../core/houses';
+import { HOUSES, houseById, type HouseId } from '../../core/houses';
 import { FRAME } from '../../art/characters';
 import { heroTexture } from '../../art/hero';
 import { BIOMES, HW, makeHomeland } from '../../art/homeland';
@@ -162,6 +163,10 @@ export class HomelandScene extends RoomScene {
     this.things.push(this.villagerThing);
     this.things.push({ x: 694, y: 126, r: 16, hintY: 92, use: () => this.traveller() });
     this.things.push({ x: 1140, y: 122, r: 18, hintY: 96, use: () => this.camp() });
+    // Round 7: the hidden Chain Camp, tucked behind the rocks at the far end of the wilds
+    this.add.image(1216, 146, 'hl_tent').setOrigin(0.5, 1).setDepth(146).setScale(0.8).setTint(0x7a6a6a);
+    this.add.image(1196, 148, 'hl_fire').setOrigin(0.5, 1).setDepth(148).setScale(0.7).setAlpha(0.8);
+    this.things.push({ x: 1200, y: 146, r: 16, hintY: 118, use: () => this.chainCamp() });
     this.things.push({ x: 268, y: 124, r: 12, hintY: 92, use: () => this.well() });
     this.things.push({ x: 596, y: 122, r: 14, hintY: 88, enabled: () => clock().season === 'Summer', use: () => this.herald() });
     this.things.push({ x: 486, y: 114, r: 12, hintY: 86, use: () => this.say([`A carved sign: "${this.F.village}." Below it, the sigil of ${h.name}.`, `West lies the village; east runs ${ROAD} into ${this.F.wild}. Somewhere beyond is ${this.F.capital}, seat of ${this.F.ruler}.`]) });
@@ -300,7 +305,8 @@ export class HomelandScene extends RoomScene {
     ];
     const greet = n === 1 ? '“Oh! A new face.”' : n < 4 ? '“You again.”' : n < 7 ? '“You do like to talk, don\'t you?”' : '“Have you no knightly business? Fine, fine. What is it?”';
     const favour = this.favourFree('carry');
-    const c = await this.ui.choose(greet, ['Talk', favour ? 'Offer to carry her baskets' : 'Ask about her day', `Pickpocket (${catchChance(35, progress().side.pickpocket, false)}% to be caught)`, 'Leave'], this.F.villager);
+    const c = await this.ui.choose(greet, ['Talk', favour ? 'Offer to carry her baskets' : 'Ask about her day', `Pickpocket (${catchChance(35, progress().side.pickpocket, false)}% to be caught)`, ...(chainUnlocked() ? ['Knock her out (the Chain Trade)'] : []), 'Leave'], this.F.villager);
+    if (c === 3 && chainUnlocked()) return this.chainTrade();
     if (c === 0) await this.say(recall('caught') ? 'I\'d rather not talk to a thief.' : rumours[(n - 1) % rumours.length], this.F.villager);
     if (c === 1) {
       if (!favour) { await this.say(['“Oh, the same as ever. Bread, washing, gossip.”', '“Come back tomorrow, I\'ll have more baskets than arms.”'], this.F.villager); return; }
@@ -370,14 +376,118 @@ export class HomelandScene extends RoomScene {
     }
   }
 
-  /** Prison (round 5): getting caught can end in a cell, with ways out. */
-  private async arrest() {
+  /** Prison (round 5): getting caught can end in a cell, with ways out. Round 7: or the Ordeal of Steel. */
+  private async arrest(crime: Crime = 'petty') {
+    const opp = accuser(this.house, crime);
+    const c = await this.ui.choose(`You are accused of ${crime === 'serious' ? 'the Chain Trade, a serious crime' : 'theft, a petty crime'}. Your accuser will face you as ${opp.name} (Lv ${opp.lvl}).`, ['Go quietly to the cells', 'Demand the Ordeal of Steel (trial by combat)'], this.F.guard);
+    if (c === 1 && await this.ordeal(crime, opp)) return;
     Sfx.deny();
     this.cameras.main.fadeOut(600, 0, 0, 0);
     await this.wait(650);
     Save.data.checkpoint = 'ch3_homeland';
     Save.write();
     this.scene.start('Prison', { mode: 'cell' });
+  }
+
+  /** The Ordeal of Steel: fight yourself, hire a champion, or inspire one with a speech. Losing is death. */
+  private async ordeal(crime: Crime, opp: Fighter): Promise<boolean> {
+    await this.say(['“The Ordeal of Steel, then. Steel decides, and the gods watch.”', 'Lose, and your story ends here. There is no appeal.'], this.F.guard);
+    const w = world();
+    const pct = inspireChance(this.house);
+    const opts = [
+      'Fight yourself',
+      ...HIRELINGS.map((h) => `Hire ${h.name} (Lv ${h.lvl}): ${hirePrice(h)} ${Coin.name}${w.coin < hirePrice(h) ? ' (not enough)' : ''}`),
+      `Inspire a champion with a speech (${pct}% chance)`,
+      'Back out: go to the cells',
+    ];
+    for (;;) {
+      const k = await this.ui.choose(`Name your champion. You have ${w.coin} ${Coin.name}. Speech ${progress().side.speech}, standing ${w.standing[this.house]}/100.`, opts);
+      let champ: Fighter | null = null;
+      if (k === opts.length - 1) return false;
+      if (k >= 1 && k <= HIRELINGS.length) {
+        const h = HIRELINGS[k - 1];
+        if (!Coin.spend(hirePrice(h))) { Sfx.deny(); await this.say('You cannot afford that champion.'); continue; }
+        champ = h;
+        await this.say(`${h.name} pockets the coin and draws steel. “For pay, I fight for anyone.”`);
+      } else if (k === HIRELINGS.length + 1) {
+        const p = progress();
+        p.side.speech = Math.round((p.side.speech + 0.5) * 10) / 10;
+        Save.write();
+        if (roll() * 100 < pct) {
+          champ = volunteer(this.house);
+          Sfx.chime();
+          await this.say(['You speak of the road, of the bandits, of the girl you carried home. The crowd falls quiet.', `${champ.name} steps out of the crowd. “I will stand for this one.” (Lv ${champ.lvl})`]);
+        } else {
+          Sfx.deny();
+          await this.say('Your words fall flat. Nobody steps forward. (Speech grows with use.)');
+          opts.splice(HIRELINGS.length + 1, 1);
+          continue;
+        }
+      }
+      this.cameras.main.fadeOut(700, 0, 0, 0);
+      await this.wait(750);
+      this.scene.start('Battle', { kind: 'ordeal', ordeal: { opp, champ, crime } });
+      return true;
+    }
+  }
+
+  /** The Chain Trade (unlocked by the Shackle Star): knock out a villager and carry them off. */
+  private async chainTrade() {
+    const chance = catchChance(50, progress().side.sneak, false);
+    const c = await this.ui.choose(`This is the Chain Trade, a dark path. Knock her out and bind her? (${chance}% to be caught)`, ['Do it', 'No. Not this.']);
+    if (c !== 0) { if (this.girl) await this.say(`${GIRL.name} lets out a breath she was holding.`); return; }
+    if (roll() * 100 < chance) {
+      Sfx.deny();
+      this.cameras.main.shake(200, 0.006);
+      await this.say('She screams before you reach her. Doors bang open all down the lane.');
+      this.change(this.house, -12, 'chainCaught', 'Caught at the Chain Trade');
+      changeTrust(-15);
+      if (this.girl) await this.say(elowenReact(-15), GIRL.name);
+      await this.say('“Slaver!” Guards seize you by both arms.', this.F.guard);
+      return this.arrest('serious');
+    }
+    this.cameras.main.fadeOut(400, 0, 0, 0);
+    await this.wait(450);
+    bump('chained');
+    if (this.villagerThing) this.villagerThing.enabled = () => false;
+    this.cameras.main.fadeIn(600, 0, 0, 0);
+    await this.say(`When you look again, ${this.F.villager} is gone, bound and hidden in your cart. The lane is very quiet.`);
+    this.change(this.house, -18, 'chainTrade', 'A villager vanished; whispers name you');
+    changeTrust(-20);
+    if (this.girl) await this.say(elowenReact(-20), GIRL.name);
+  }
+
+  /** The hidden camp of the Chain Trade, deep in the wilds: sell captives, or set them free. */
+  private async chainCamp() {
+    remember('foundChainCamp');
+    const n = chainCaptives();
+    const freeChance = catchChance(40, progress().side.sneak, true);
+    const opts = [...(n > 0 ? [`Sell a captive (45 ${Coin.name})`] : []), `Free the captives (${freeChance}% to be caught)`, 'Leave'];
+    const c = await this.ui.choose(`Hidden behind the rocks: a slavers’ camp of ${BANDITS}. Chained figures sit by a low fire.${n > 0 ? ` (Your captives: ${n})` : ''}`, opts, 'The Chain Camp');
+    const pick = opts[c];
+    if (pick.startsWith('Sell')) {
+      remember('chained', n - 1);
+      Coin.add(45);
+      this.refreshHud();
+      this.change(this.house, -6, undefined, 'Sold a captive at the Chain Camp');
+      changeTrust(-10);
+      await this.say('The slaver counts the coin into your palm and does not ask a single question.');
+      if (this.girl) await this.say(elowenReact(-10), GIRL.name);
+    } else if (pick.startsWith('Free')) {
+      if (!this.favourFree('freeCaptives')) { await this.say('The camp is on guard since your last raid. Come back another day.'); return; }
+      this.useFavour('freeCaptives');
+      if (roll() * 100 < freeChance) {
+        await this.say('A slaver spots you at the chains. “Red Hand! To arms!”');
+        this.goto('Battle', { kind: 'road' });
+        return;
+      }
+      Sfx.chime();
+      const houses = HOUSES.map((h) => h.id).filter((id) => id !== this.house).sort(() => Math.random() - 0.5).slice(0, 2);
+      await this.say('You slip the pins from the chains one by one. The captives vanish into the dark, toward home.');
+      this.showChanges([...deed(this.house, 4, 'freedCaptives'), ...deed(houses[0], 5), ...deed(houses[1], 5)], 'Freed captives from the Chain Camp');
+      changeTrust(12);
+      if (this.girl) await this.say(elowenReact(12), GIRL.name);
+    }
   }
 
   private async stealStall() {
@@ -479,8 +589,12 @@ export class HomelandScene extends RoomScene {
 
   private async girlTalk() {
     const n = bump('girlTalks');
-    const lines = ['“Thank you for cutting the ropes.”', '“I can patch you up in a fight. I watched the healers do it.”', '“Are we nearly home?”'];
-    await this.say(lines[(n - 1) % lines.length], GIRL.name);
+    const t = trust();
+    const lines = t >= 60 ? ['“Thank you for cutting the ropes.”', '“I can patch you up in a fight. I watched the healers do it.”', '“Are we nearly home?”']
+      : t >= 40 ? ['“…Are we still going home?”', '“I liked you better on the road.”', '“Knights are supposed to help people.”']
+        : t >= 20 ? ['She keeps her distance and doesn’t answer.', '“Please don’t sell me too.”', '“I’ll find my own way home if I have to.”']
+          : ['She won’t speak to you at all.', 'She stares at the ground. She has stopped asking about home.'];
+    await this.say([lines[(n - 1) % lines.length], `(${GIRL.name}'s trust: ${trustLabel(t)}, ${t}/100)`], GIRL.name);
   }
 
   private horseState() {
