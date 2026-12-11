@@ -42,6 +42,7 @@ export class HomelandScene extends RoomScene {
   private slow = 1;
   private girlSh?: Phaser.GameObjects.Image;
   private fireflies?: Phaser.GameObjects.Particles.ParticleEmitter;
+  private shafts?: Phaser.GameObjects.Graphics;
   private horseSh?: Phaser.GameObjects.Image;
   private sunGlow?: Phaser.GameObjects.Image;
   private clockTxt?: Phaser.GameObjects.Text;
@@ -82,6 +83,8 @@ export class HomelandScene extends RoomScene {
     const L = (g: Phaser.GameObjects.Image) => this.sky.addLight(g);
     const cottage = (x: number, v: number) => { this.add.image(x, 102, `hl_cottage${v}`).setOrigin(0.5, 1).setDepth(102); this.wall(x - 24, 92, 48, 10); L(light(this, x - 14, 82, 0.18, 0xffc060, 0.5, 0.1)); L(light(this, x + 16, 82, 0.18, 0xffc060, 0.5, 0.1)); };
     cottage(50, 0); cottage(130, 1); cottage(320, 0); cottage(410, 1);
+    // Round 6: chimney smoke drifting with the wind
+    for (const x of [50, 130, 320, 410]) this.add.particles(x + 12, 58, 'mote', { speedY: { min: -9, max: -5 }, speedX: { min: 2, max: 6 }, scale: { start: 1.2, end: 3.5 }, alpha: { start: 0.35, end: 0 }, lifespan: 4200, frequency: 420, tint: 0xd8d4d0 }).setDepth(101);
     this.add.image(220, 104, 'hl_stall').setOrigin(0.5, 1).setDepth(104); this.wall(198, 96, 44, 8);
     this.add.image(268, 120, 'hl_well').setOrigin(0.5, 1).setDepth(120); this.wall(258, 114, 20, 6);
     for (const x of [90, 180, 365, 455]) { this.add.image(x, 106, 'hl_lantern').setOrigin(0.5, 1).setDepth(106); L(light(this, x, 74, 0.35, 0xffb050, 0.55, 0.15)); L(light(this, x, 104, 0.6, 0xffa040, 0.3)); }
@@ -106,6 +109,9 @@ export class HomelandScene extends RoomScene {
     if (b.mood === 'evening') ambient(this, HW, 180, b.ambient, 1);
     dust(this, 0, 40, HW, 110, b.snow ? 0xffffff : 0xfff2d0, b.snow ? 3 : 1.2);
     // fireflies come out after dark (not in winter or the frozen north)
+    // sun shafts through the trees by day
+    this.shafts = this.add.graphics().setDepth(9003).setBlendMode(Phaser.BlendModes.ADD);
+    for (const x of [140, 520, 760, 1010, 1180]) { this.shafts.fillStyle(b.sun, 0.07).fillPoints([new Phaser.Geom.Point(x, 0), new Phaser.Geom.Point(x + 22, 0), new Phaser.Geom.Point(x - 18, 150), new Phaser.Geom.Point(x - 52, 150)], true); }
     this.fireflies = this.add.particles(0, 0, 'dot', { x: { min: 0, max: HW }, y: { min: 96, max: 150 }, lifespan: { min: 2500, max: 4500 }, speedX: { min: -6, max: 6 }, speedY: { min: -5, max: 3 }, scale: { min: 1, max: 1.6 }, alpha: { onEmit: () => 0, onUpdate: (_p: unknown, _k: string, t: number) => Math.max(0, Math.sin(t * Math.PI * 3)) }, tint: 0xd8ff80, frequency: 90, blendMode: 'ADD' }).setDepth(9005);
     grade(this, b.mood, { tilt: 0.35 });
     cam.fadeIn(800, 0, 0, 0);
@@ -543,6 +549,7 @@ export class HomelandScene extends RoomScene {
     this.slow = slow;
     this.clockTxt?.setText(ck.label);
     this.sunGlow?.setAlpha(0.7 * ck.daylight);
+    this.shafts?.setAlpha(Math.max(0, ck.daylight - 0.2) * (ck.season === 'Spring' ? 0.4 : 1));
     if (this.fireflies) this.fireflies.emitting = ck.daylight < 0.35 && ck.season !== 'Winter' && this.house !== 'embera';
     this.updateHorse(dt, Math.hypot(this.player.x - ox, this.player.y - oy) > 0.05);
     if (this.horse && this.horseSh) { this.horseSh.setPosition(this.horse.x, this.horse.y - 0.5).setDepth(this.horse.y - 0.6); this.playerShadow.setVisible(!this.horseState().riding); }

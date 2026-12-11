@@ -71,6 +71,12 @@ export class BattleScene extends Phaser.Scene {
     this.add.image(-1500, 300, 'hl_ground').setOrigin(0).setScale(3);
     for (const [x, y, s] of [[90, 330, 3], [880, 320, 3.2], [40, 520, 5], [930, 540, 5.5]] as const) this.add.image(x, y, 'hl_tree').setOrigin(0.5, 1).setScale(s).setAlpha(y > 500 ? 0.9 : 1).setTint(y > 500 ? 0x555555 : 0xffffff);
     if (this.kind === 'field') this.add.image(840, 400, 'hl_cart').setOrigin(0.5, 1).setScale(3).setAngle(-12);
+    // Round 6: light shafts, drifting motes and swaying foreground grass
+    const shafts = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+    for (const x of [560, 700, 840]) shafts.fillStyle(b.sun, 0.06).fillPoints([new Phaser.Geom.Point(x, 0), new Phaser.Geom.Point(x + 60, 0), new Phaser.Geom.Point(x - 90, 430), new Phaser.Geom.Point(x - 200, 430)], true);
+    this.tweens.add({ targets: shafts, alpha: 0.6, duration: 3000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.add.particles(0, 0, 'mote', { x: { min: 0, max: GAME_W }, y: { min: 120, max: 420 }, lifespan: 5000, speedX: { min: -8, max: 8 }, speedY: { min: -6, max: 4 }, scale: { min: 1, max: 2 }, alpha: { onEmit: () => 0, onUpdate: (_p: unknown, _k: string, t: number) => Math.sin(t * Math.PI) * 0.6 }, tint: 0xfff0c8, frequency: 140, blendMode: 'ADD' });
+    for (let i = 0; i < 26; i++) { const t = this.add.image(i * 38 + (i % 3) * 7, 432, 'hl_tuft').setOrigin(0.5, 1).setScale(4).setTint(0x5a5a48); this.tweens.add({ targets: t, angle: { from: -4, to: 4 }, duration: 1400 + (i % 5) * 200, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
     const sun = this.add.image(760, 70, 'glow').setScale(4).setTint(b.sun).setAlpha(0.5).setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.add({ targets: sun, alpha: 0.35, duration: 2400, yoyo: true, repeat: -1 });
 
