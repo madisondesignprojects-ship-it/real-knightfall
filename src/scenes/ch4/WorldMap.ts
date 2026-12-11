@@ -23,6 +23,7 @@ export class WorldMapScene extends Phaser.Scene {
   private info!: Phaser.GameObjects.Text;
   private token!: Phaser.GameObjects.Container;
   private busy = false;
+  private ring!: Phaser.GameObjects.Arc;
 
   constructor() { super('WorldMap'); }
 
@@ -30,11 +31,16 @@ export class WorldMapScene extends Phaser.Scene {
 
   create() {
     Music.area('map');
+    UIScene.get(this).reset();
     UIScene.get(this).clearObjective();
     this.places = HOUSES.flatMap((h) => [{ house: h.id, kind: 'land' as const }, { house: h.id, kind: 'cap' as const }]);
     const cur = here(this.from);
-    this.sel = this.places.findIndex((p) => p.house === cur.house && p.kind === cur.kind);
+    this.sel = Math.max(0, this.places.findIndex((p) => p.house === cur.house && p.kind === cur.kind));
+    this.marks = [];
     this.drawMap();
+    // Round 10 (XX): a pulsing gold ring always marks the selection
+    this.ring = this.add.circle(0, 0, 17).setStrokeStyle(3, 0xf0c95a).setDepth(19);
+    this.tweens.add({ targets: this.ring, scale: 1.25, alpha: 0.5, duration: 600, yoyo: true, repeat: -1 });
     this.places.forEach((p, i) => this.marks.push(this.marker(p, i)));
     const [tx, ty] = placeXY(cur);
     this.token = this.add.container(tx, ty - 14, [this.add.circle(0, 0, 8, 0x15121f).setStrokeStyle(2, 0xf0c95a), this.add.image(0, 0, 'hero', 0).setScale(0.8)]).setDepth(20);
@@ -111,6 +117,7 @@ export class WorldMapScene extends Phaser.Scene {
   private refresh() {
     const p = this.places[this.sel];
     this.marks.forEach((m, i) => m.setScale(i === this.sel ? 1.25 : 1));
+    const [rx, ry] = placeXY(p); this.ring.setPosition(rx, ry);
     const cur = here(this.from);
     const at = p.house === cur.house && p.kind === cur.kind;
     const h = houseById(p.house);

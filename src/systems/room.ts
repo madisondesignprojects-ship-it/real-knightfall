@@ -12,6 +12,8 @@ export interface Interactable {
   r: number;
   hintY?: number;
   enabled?: () => boolean;
+  /** Round 10: wins ties against nearby things (e.g. a companion standing by a sign). */
+  priority?: number;
   use: () => Promise<void> | void;
 }
 
@@ -53,6 +55,7 @@ export abstract class RoomScene extends Phaser.Scene {
 
   /** Call from create() once the room art is in place. */
   setupPlayer(x: number, y: number, key = 'boy', face: RoomScene['facing'] = 'down') {
+    this.ui.reset();
     this.charKey = key;
     this.walls = [];
     this.things = [];
@@ -166,8 +169,9 @@ export abstract class RoomScene extends Phaser.Scene {
     let best: Interactable | null = null, bestD = Infinity;
     for (const it of this.things) {
       if (!(it.enabled?.() ?? true)) continue;
-      const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, it.x, it.y);
-      if (d < it.r && d < bestD) { best = it; bestD = d; }
+      const d0 = Phaser.Math.Distance.Between(this.player.x, this.player.y, it.x, it.y);
+      const d = d0 - (it.priority ?? 0);
+      if (d0 < it.r && d < bestD) { best = it; bestD = d; }
     }
     this.current = best;
     if (best) {
@@ -217,6 +221,7 @@ export abstract class RoomScene extends Phaser.Scene {
   }
 
   async goto(key: string, data?: object, ms = 600) {
+    this.ui.reset();
     this.busy = true;
     this.ui.clearObjective();
     this.cameras.main.fadeOut(ms, 0, 0, 0);

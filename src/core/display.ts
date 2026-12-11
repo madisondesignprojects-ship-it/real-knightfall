@@ -49,11 +49,9 @@ export function installDisplay(game: Phaser.Game) {
   game.scale.on(Phaser.Scale.Events.RESIZE, smooth);
   window.addEventListener('resize', () => setTimeout(smooth, 50));
   setTimeout(smooth, 500);
-  // F toggles fullscreen anywhere (a key press counts as the user gesture browsers need)
-  window.addEventListener('keydown', (e) => {
-    const t = e.target as HTMLElement | null;
-    if (e.code === 'KeyF' && !(t && t.tagName === 'INPUT') && !e.repeat) toggleFullscreen(game);
-  });
+  // Round 10 (Jacob): F is not bound to fullscreen; in fullscreen, Esc goes to the game (Chromium/Edge keyboard lock)
+  game.scale.on(Phaser.Scale.Events.ENTER_FULLSCREEN, () => { void (navigator as unknown as { keyboard?: { lock?: (k: string[]) => Promise<void> } }).keyboard?.lock?.(['Escape']).catch(() => undefined); });
+  game.scale.on(Phaser.Scale.Events.LEAVE_FULLSCREEN, () => { (navigator as unknown as { keyboard?: { unlock?: () => void } }).keyboard?.unlock?.(); });
 }
 
 export function toggleFullscreen(game: Phaser.Game) {

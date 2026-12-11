@@ -1,3 +1,4 @@
+import { FONT_UI } from '../../core/constants';
 import { perk } from '../../systems/sky';
 import Phaser from 'phaser';
 import { RoomScene } from '../../systems/room';
@@ -46,7 +47,7 @@ export class PrisonScene extends RoomScene {
     heroTexture(this, hero, 'hero');
     this.world = { w: 320, h: 180 };
     if (this.mode === 'cell') this.buildCell(); else this.buildCamp();
-    this.timeTxt = this.ui.add.text(940, 14, '', { fontFamily: 'Pixelify Sans, monospace', fontSize: '14px', color: '#c8d4e8', stroke: '#120d18', strokeThickness: 4 }).setOrigin(1, 0).setDepth(7);
+    this.timeTxt = this.ui.add.text(940, 62, '', { fontFamily: FONT_UI, fontSize: '14px', color: '#c8d4e8', stroke: '#120d18', strokeThickness: 4 }).setOrigin(1, 0).setDepth(7);
     this.events.once('shutdown', () => this.timeTxt?.destroy());
     this.events.on('pause', () => this.timeTxt?.setVisible(false));
     this.events.on('resume', () => this.timeTxt?.setVisible(true));

@@ -22,14 +22,15 @@ export class BookOpenScene extends Phaser.Scene {
     const lamp = light(this, 70, 30, 1.6, 0xffd090, 0.45, 0.06);
     lamp.setDepth(1);
     const cover = this.add.image(160, 92, 'book_cover').setOrigin(0.5);
-    const title = this.add.text(160, 64, 'KNIGHTFALL', { fontFamily: FONT_TITLE, fontSize: '9px', color: '#f0c95a', resolution: 4 }).setOrigin(0.5);
-    title.setLetterSpacing(1);
+    const title = this.add.text(160, 64, 'KNIGHTFALL', { fontFamily: FONT_TITLE, fontSize: '7px', color: '#f0c95a', resolution: 4 }).setOrigin(0.5);
+    title.setLetterSpacing(0);
+    if (title.width > 66) title.setScale(66 / title.width);
     grade(this, 'book', { tilt: 0.5 });
     cam.fadeIn(900, 0, 0, 0);
     ui.letterbox(true);
-    const hint = this.add.image(160, 30, 'hint').setOrigin(0.5, 1).setAlpha(0);
+    const hint = this.add.image(212, 60, 'hint').setOrigin(0.5, 1).setAlpha(0);
     this.tweens.add({ targets: hint, alpha: 1, delay: 1000, duration: 400 });
-    this.tweens.add({ targets: hint, y: 28, duration: 500, yoyo: true, repeat: -1 });
+    this.tweens.add({ targets: hint, y: 57, duration: 500, yoyo: true, repeat: -1 });
     // gentle breathing glow from inside the book
     const inner = light(this, 160, 92, 0.9, 0x9ac8ff, 0.18, 0.5);
 

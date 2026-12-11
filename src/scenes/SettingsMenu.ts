@@ -30,7 +30,7 @@ export class SettingsScene extends Phaser.Scene {
       { label: 'Master volume', key: 'master' },
       { label: 'Music', key: 'music' },
       { label: 'Sound effects', key: 'sfx' },
-      { label: 'Fullscreen (F)', act: () => { toggleFullscreen(this.game); this.time.delayedCall(250, () => this.refresh()); }, value: () => (this.scale.isFullscreen ? 'On' : 'Off') },
+      { label: 'Fullscreen', act: () => { toggleFullscreen(this.game); this.time.delayedCall(250, () => this.refresh()); }, value: () => (this.scale.isFullscreen ? 'On' : 'Off') },
       { label: 'Back', act: () => this.close() },
     ];
     this.bars = this.add.graphics();

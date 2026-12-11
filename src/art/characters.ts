@@ -82,8 +82,9 @@ function frame(l: Look, dir: Dir, step: number, closed = false): Px[][] {
   fill(4, torso0, 11, torso1, top);
   fill(4, torso0, 4, torso1, topD);
   if (l.body === 'girl') {
-    fill(3, torso1 - 1, 12, torso1 + 2, top);
-    fill(3, torso1 + 2, 12, torso1 + 2, topD);
+    // Round 10 (XVII): a flat front; the skirt only flares a little at the hem, never in profile
+    fill(4, torso1 - 1, 11, torso1 + 2, top);
+    if (dir === 'side') fill(4, torso1 + 2, 11, torso1 + 2, topD); else fill(3, torso1 + 2, 12, torso1 + 2, topD);
   }
   fill(4, torso1 - (l.body === 'girl' ? 3 : 1), 11, torso1 - (l.body === 'girl' ? 3 : 1), trim);
   if (l.apron && dir !== 'up') fill(5, torso0 + 2, 10, torso1 + 2, '#ece6da');

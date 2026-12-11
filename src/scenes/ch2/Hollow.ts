@@ -19,7 +19,7 @@ const PAGES: { x: number; y: number; secret?: boolean; text: string[] }[] = [
   { x: 150, y: 206, text: [`“…and the realm of ${REALM} had six great houses, and not one of them trusted the other five…”`] },
   { x: 281, y: 114, secret: true, text: ['(Found behind the paper fridge.)', `“…${BANDITS} rode the ${ROAD.replace(/^the /, '')} by night, and by day they wore honest faces…”`] },
   { x: 846, y: 220, secret: true, text: ['(Tucked in the darkest corner of the hall.)', '“…House Baylor and House Sisaliss had hated one another for so long that neither remembered why. Both would swear they did.”'] },
-  { x: 1016, y: 218, text: ['“…a girl with a copper braid and a bone whistle, waiting in the dark for someone to come…”'] },
+  { x: 1016, y: 218, text: ['“…a small girl with a pale-gold braid and a bone whistle, waiting in the dark for someone to come…”'] },
   { x: 1336, y: 116, secret: true, text: ['(Caught on a root at the edge of the light.)', `“…and beyond the hills the grey came down, and they named that land ${ASHED_LAND}. For an ember burns brightest in the dark.”`] },
 ];
 
@@ -165,11 +165,11 @@ export class HollowScene extends RoomScene {
       const i = await this.ui.choose('A paper television, flickering.', ['Change the channel', 'Turn it off']);
       await this.say(i === 0 ? ['Static… then, for a moment, knights on horseback charging through a field of wheat.', 'Then static again.'] : ['The screen goes dark. Your reflection in it is wearing a cloak.']);
     } });
-    this.prop(540, 206, 'paper_note');
-    this.things.push({ x: 540, y: 208, r: 13, hintY: 186, use: async () => {
+    const note = this.prop(540, 206, 'paper_note').setVisible(!Save.flag('ch2_momNote'));
+    this.things.push({ x: 540, y: 208, r: 13, hintY: 186, enabled: () => !Save.flag('ch2_momNote'), use: async () => {
       await this.say(['A note pinned to a rock, in your mother’s handwriting:', '“Dinner at six. Don’t stay up reading. Love, Mom.”']);
       const i = await this.ui.choose('', ['Fold it into your pocket', 'Leave it where it is']);
-      if (i === 0) Save.setFlag('ch2_momNote');
+      if (i === 0) { Save.setFlag('ch2_momNote'); note.setVisible(false); }
       await this.say(i === 0 ? ['You fold it small and keep it. It feels warmer than paper should.'] : ['You leave it pinned. Someone should be able to find their way home by it.']);
     } });
   }

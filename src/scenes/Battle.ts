@@ -40,6 +40,13 @@ export class BattleScene extends Phaser.Scene {
   private mounted = false;
   private steed?: Phaser.GameObjects.Sprite;
   private chargeCd = 0;
+  /** Round 10 (VIII): stamina, so house skills can't be spammed. */
+  private sta = 8;
+  private readonly STA_MAX = 10;
+  private staBar?: Phaser.GameObjects.Rectangle;
+  private staTxt?: Phaser.GameObjects.Text;
+  private curBase = { x: 0, y: 0 };
+  private skip = false;
 
   constructor() {
     super('Battle');
@@ -100,7 +107,7 @@ export class BattleScene extends Phaser.Scene {
       const x = foe ? 640 + i * 90 : 330 - i * 100;
       const y = 400 + (i % 2) * 22;
       this.add.image(x, y - 2, 'foot_shadow').setScale(u.id === 'hero' && this.mounted ? 7 : 4.5, 4).setAlpha(0.9);
-      const s = this.add.sprite(x, y, u.tex, FRAME.side).setOrigin(0.5, 1).setScale(u.id === 'girl' ? 4 : 5).setFlipX(foe);
+      const s = this.add.sprite(x, y, u.tex, FRAME.side).setOrigin(0.5, 1).setScale(u.id === 'girl' ? 3.4 : 5).setFlipX(foe);
  this.spr.set(u, s);
       if (u.id === 'hero' && this.mounted) {
         const coat = world().horse!.coat;
@@ -143,12 +150,16 @@ export class BattleScene extends Phaser.Scene {
       const txt = this.add.text(x + 146, y + 14, '', { fontFamily: FONT_UI, fontSize: '13px', color: COLORS.dim });
       const stx = this.add.text(x + 200, y + 14, '', { fontFamily: FONT_UI, fontSize: '13px', color: '#e8c060' });
       this.bars.set(u, { bar, txt, stx });
+      if (u.id === 'hero') {
+        this.add.rectangle(x, y + 31, 140, 4, 0x2a2232).setOrigin(0, 0.5);
+        this.staBar = this.add.rectangle(x, y + 31, 140, 4, 0xe8c040).setOrigin(0, 0.5);
+        this.staTxt = this.add.text(x + 146, y + 26, '', { fontFamily: FONT_UI, fontSize: '11px', color: '#e8c040' });
+      }
       void i;
     });
     this.log = this.add.text(GAME_W / 2, 30, '', { fontFamily: FONT_UI, fontSize: '20px', color: COLORS.paper, backgroundColor: '#15121fcc', padding: { x: 12, y: 6 }, align: 'center', wordWrap: { width: 760 } }).setOrigin(0.5, 0);
-    this.turnTxt = this.add.text(640, 440, '', { fontFamily: FONT_UI, fontSize: '13px', color: '#8a8098' });
+    this.turnTxt = this.add.text(GAME_W - 24, 406, '', { fontFamily: FONT_UI, fontSize: '13px', color: '#8a8098' }).setOrigin(1, 0);
     this.cursor = this.add.text(0, 0, '▼', { fontFamily: FONT_UI, fontSize: '22px', color: COLORS.goldText, stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setVisible(false);
-    this.tweens.add({ targets: this.cursor, y: '+=4', duration: 300, yoyo: true, repeat: -1 });
     this.refresh();
     grade(this, b.mood === 'evening' ? 'evening' : b.mood, { tilt: 0.25, bloom: 0.35 });
     this.cameras.main.fadeIn(700, 0, 0, 0);
@@ -208,10 +219,11 @@ export class BattleScene extends Phaser.Scene {
     const sk = skillOf(house);
     for (;;) {
       const items = Object.entries(world().inv).filter(([id, n]) => n > 0 && itemById(id).kind === 'consumable');
-      const opts = ['Attack', u.cd > 0 ? `${sk.name} (${u.cd})` : sk.name, 'Defend', `Item${items.length ? '' : ' (none)'}`];
-      if (this.mounted) opts.push(this.chargeCd > 0 ? `Charge (${this.chargeCd})` : 'Charge');
+      const opts = ['Attack', u.cd > 0 ? `${sk.name} (${u.cd})` : `${sk.name} · 4 ST`, 'Defend', `Item${items.length ? '' : ' (none)'}`];
+      if (this.mounted) opts.push(this.chargeCd > 0 ? `Charge (${this.chargeCd})` : 'Charge · 3 ST');
       if (perk('hawk_volley') && weaponClass(world().weapon) === 'hawk') opts.push(`Volley (${world().inv.arrow ?? 0} arrows)`);
       if (this.chargeCd > 0) this.chargeCd--;
+      this.sta = Math.min(this.STA_MAX, this.sta + 1); this.refresh();
       await this.say(`${u.name}: choose a command.`, 0);
       const c = await this.menu(opts, false);
       if (c === 0) {
@@ -231,6 +243,8 @@ export class BattleScene extends Phaser.Scene {
       }
       if (c === 1) {
         if (u.cd > 0) { Sfx.deny(); await this.say(`${sk.name} is not ready (${u.cd} more turn${u.cd > 1 ? 's' : ''}).`, 900); continue; }
+        if (this.sta < 4) { Sfx.deny(); await this.say(`Too tired for ${sk.name} (needs 4 stamina, you have ${this.sta}). Defend to catch your breath.`, 1100); continue; }
+        this.sta -= 4;
         if (sk.target === 'self') {
           u.hp = Math.min(u.maxHp, u.hp + 12); u.st.bleed = 0; u.cd = sk.cd;
           Sfx.chime(); this.pop(u, '+12', '#8af08a');
@@ -249,6 +263,8 @@ export class BattleScene extends Phaser.Scene {
         return this.afterHits();
       }
       if (c === 4) {
+        if (this.chargeCd <= 0 && this.sta < 3) { Sfx.deny(); await this.say('Your horse is blown (needs 3 stamina).', 1000); continue; }
+        if (this.chargeCd <= 0) this.sta -= 3;
         if (this.chargeCd > 0) { Sfx.deny(); this.chargeCd++; await this.say(`The horse needs to wheel round first (${this.chargeCd - 1} more).`, 900); this.chargeCd--; continue; }
         const t = await this.target(this.foes());
         if (!t) continue;
@@ -259,7 +275,7 @@ export class BattleScene extends Phaser.Scene {
         if (!h.miss && Math.random() < 0.45) { h.target.st.stun = 1; await this.say(`${h.target.name} is trampled and stunned!`, 600); }
         return this.afterHits();
       }
-      if (c === 2) { u.st.guard = true; if (perk('sword_riposte')) this.fx8.riposte = true; Sfx.thud(); await this.say(`${u.name} raises a guard.${perk('sword_riposte') ? ' (Riposte ready.)' : ''}`, 700); return; }
+      if (c === 2) { this.sta = Math.min(this.STA_MAX, this.sta + 3); this.refresh(); u.st.guard = true; if (perk('sword_riposte')) this.fx8.riposte = true; Sfx.thud(); await this.say(`${u.name} raises a guard.${perk('sword_riposte') ? ' (Riposte ready.)' : ''}`, 700); return; }
       if (c === 3) {
         if (!items.length) { Sfx.deny(); continue; }
         const pick = await this.menu([...items.map(([id, n]) => `${itemById(id).name} ×${n}`), 'Back'], true);
@@ -518,6 +534,7 @@ export class BattleScene extends Phaser.Scene {
   // ---------- helpers ----------
   private refresh() {
     this.statusFx();
+    this.staBar?.setSize(140 * (this.sta / this.STA_MAX), 4);
     for (const [u, o] of this.bars) {
       o.bar.width = Math.max(0, 140 * (u.hp / u.maxHp));
       o.txt.setText(`${u.hp}/${u.maxHp}`);
@@ -529,6 +546,7 @@ export class BattleScene extends Phaser.Scene {
       if (u.st.weak) s.push('Weak');
       if (u.undying && u.hp <= 1) s.push('Shaken');
       o.stx.setText(s.join(' '));
+      if (u.id === 'hero') this.staTxt?.setText(`stamina ${this.sta}/${this.STA_MAX}`);
     }
   }
 
@@ -608,7 +626,11 @@ export class BattleScene extends Phaser.Scene {
 
   private say(text: string, hold = 1100) {
     this.log.setText(text);
-    return this.wait(hold);
+    if (!hold) return this.wait(0);
+    // Round 10 (V): messages stay up longer; Enter or a click moves on
+    this.skip = false;
+    const until = this.time.now + Math.max(1500, hold * 1.9);
+    return new Promise<void>((r) => { const ev = this.time.addEvent({ delay: 50, loop: true, callback: () => { if (this.skip || this.time.now >= until) { ev.remove(); this.skip = false; r(); } } }); });
   }
 
   private wait(ms: number) { return new Promise<void>((r) => this.time.delayedCall(ms, r)); }
@@ -616,8 +638,11 @@ export class BattleScene extends Phaser.Scene {
   private menu(labels: string[], cancel: boolean, start = 0): Promise<number> {
     this.clearMenu();
     this.menuLabels = labels;
+    // Round 10: right-aligned in the panel; two columns when there are more than 4 options
+    const two = labels.length > 4, rows = two ? Math.ceil(labels.length / 2) : labels.length;
+    const fs = rows > 3 ? 17 : 19, gap = Math.min(24, 84 / rows);
     this.menuTexts = labels.map((l, i) =>
-      this.add.text(700, 440 + i * 22 - Math.max(0, labels.length - 4) * 11, l, { fontFamily: FONT_UI, fontSize: '19px', color: COLORS.paper }).setInteractive({ useHandCursor: true })
+      this.add.text(two && i < rows ? GAME_W - 210 : GAME_W - 34, 438 + (two ? i % rows : i) * gap, l, { fontFamily: FONT_UI, fontSize: `${fs}px`, color: COLORS.paper }).setOrigin(1, 0).setInteractive({ useHandCursor: true })
         .on('pointerdown', () => { if (this.pending?.kind === 'menu') { this.pending.idx = i; this.confirm(); } }));
     Controls.clear();
     Controls.navQueue.length = 0;
@@ -638,7 +663,7 @@ export class BattleScene extends Phaser.Scene {
     this.cursor.setVisible(false);
     if (!p) return;
     if (p.kind === 'menu') this.menuTexts.forEach((t, i) => t.setText((i === p.idx ? '▶ ' : '  ') + this.menuLabels[i]).setColor(i === p.idx ? COLORS.goldText : COLORS.paper));
-    else { const s = this.spr.get(p.list[p.idx])!; this.cursor.setVisible(true).setPosition(s.x, s.y - 160); }
+    else { const s = this.spr.get(p.list[p.idx])!; this.curBase = { x: s.x, y: s.y - s.displayHeight * (s.originY) - 14 }; this.cursor.setVisible(true).setPosition(this.curBase.x, this.curBase.y); }
   }
 
   private clearMenu() { this.menuTexts.forEach((t) => t.destroy()); this.menuTexts = []; }
@@ -653,9 +678,10 @@ export class BattleScene extends Phaser.Scene {
     else { p.list.forEach((u) => this.spr.get(u)!.disableInteractive()); p.resolve(p.list[p.idx]); }
   }
 
-  update() {
+  update(t: number) {
+    if (this.cursor?.visible) this.cursor.setPosition(this.curBase.x, this.curBase.y + Math.sin(t / 150) * 3);
     const p = this.pending;
-    if (!p) return;
+    if (!p) { if (Controls.action()) this.skip = true; return; }
     const n = Controls.nav();
     const len = p.kind === 'menu' ? p.n : p.list.length;
     if (n) {

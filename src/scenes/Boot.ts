@@ -29,7 +29,7 @@ export class BootScene extends Phaser.Scene {
     if (saved?.hero) heroTexture(this, saved.hero, 'hero');
     try {
       await Promise.race([
-        Promise.all([document.fonts.load('26px "Pixelify Sans"'), document.fonts.load('44px Cinzel')]),
+        Promise.all([document.fonts.load('26px Marcellus'), document.fonts.load('44px Cinzel')]),
         new Promise((r) => setTimeout(r, 2500)),
       ]);
     } catch {

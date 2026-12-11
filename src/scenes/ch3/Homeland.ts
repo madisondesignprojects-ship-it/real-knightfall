@@ -14,14 +14,14 @@ import { BIOMES, HW, makeHomeland } from '../../art/homeland';
 import { makeNpcs, travellerHouse } from '../../art/npcs';
 import { ambient, dust, grade, light, parallax, soften } from '../../fx/hd2d';
 import { openOverlay } from '../../core/codex';
-import { ZOOM } from '../../core/constants';
+import { FONT_UI, ZOOM } from '../../core/constants';
 import { HORSE_COATS } from '../../art/horse';
 import { progress } from '../../systems/progress';
 import {
   Coin, DISTRUSTED, ITEMS, addItem, bump, catchChance, deed, deeds, equip, has, itemById, recall, remember, sellPrice, standingLabel, world,
 } from '../../systems/world';
 import { weaponBlock, WEAPONS } from '../../systems/progress';
-import { Sky, advance, clock } from '../../systems/time';
+import { Sky, advance, clock, passHours } from '../../systems/time';
 import { notifyStanding } from '../../systems/notify';
 import { FOLK, GIRL, HERALD, KNIGHT, ROAD, TRADER, BANDITS, type Folk } from '../../core/names';
 
@@ -50,6 +50,9 @@ export class HomelandScene extends RoomScene {
   private sunGlow?: Phaser.GameObjects.Image;
   private clockTxt?: Phaser.GameObjects.Text;
   private visiting = false;
+  private gTarget?: { x: number; y: number };
+  private gIdle = 0;
+  private girlThing?: Interactable;
 
   constructor() {
     super('Homeland');
@@ -147,7 +150,7 @@ export class HomelandScene extends RoomScene {
     const start = this.at === 'tourney' ? { x: 600, y: 132 } : this.at === 'road' ? { x: 1215, y: 126 } : this.at === 'wild' ? { x: 1110, y: 130 } : { x: 340, y: 138 };
     this.setupPlayer(start.x, start.y, 'hero', this.at === 'village' ? 'down' : 'left');
     if (world().companion) {
-      this.girl = this.add.sprite(start.x + 14, start.y - 2, 'npc_girl', FRAME.side).setOrigin(0.5, 1).setFlipX(true);
+      this.girl = this.add.sprite(start.x + 14, start.y - 2, 'npc_girl', FRAME.side).setOrigin(0.5, 1).setFlipX(true).setScale(0.85);
       this.add.existing(this.girl);
     }
 
@@ -168,10 +171,10 @@ export class HomelandScene extends RoomScene {
     this.things.push({ x: 470, y: 120, r: 14, hintY: 86, use: () => this.guard() });
     this.villagerThing = { x: 0, y: 0, r: 14, hintY: 0, use: () => this.villagerTalk() };
     this.things.push(this.villagerThing);
-    this.things.push({ x: 694, y: 126, r: 16, hintY: 92, use: () => this.traveller() });
+    this.things.push({ x: 694, y: 126, r: 16, hintY: 92, use: () => (this.visiting ? this.localEvent() : this.traveller()) });
     this.things.push({ x: 1140, y: 122, r: 18, hintY: 96, use: () => this.camp() });
     // Round 8: herb patches (one gather a day each) and two places to brew
-    const patches: [number, number, string, string[]][] = [[60, 142, 'village', ['redcap']], [700, 146, 'road', ['sunleaf', 'redcap']], [1000, 146, 'wild', ['nightshade', 'emberroot']]];
+    const patches: [number, number, string, string[]][] = [[96, 144, 'village', ['redcap']], [700, 146, 'road', ['sunleaf', 'redcap']], [1000, 146, 'wild', ['nightshade', 'emberroot']]];
     for (const [x, y, id, herbs] of patches) {
       const g = this.add.graphics().setDepth(y - 1);
       const cols = herbs.map((h) => ({ redcap: 0xc83a2a, sunleaf: 0xe8d040, nightshade: 0x6a3a9a, emberroot: 0xe8702a } as Record<string, number>)[h]);
@@ -192,15 +195,20 @@ export class HomelandScene extends RoomScene {
     this.things.push({ x: 268, y: 124, r: 12, hintY: 92, use: () => this.well() });
     this.things.push({ x: 596, y: 122, r: 14, hintY: 88, enabled: () => clock().season === 'Summer', use: () => this.herald() });
     this.things.push({ x: 486, y: 114, r: 12, hintY: 86, use: () => this.say([`A carved sign: "${this.F.village}." Below it, the sigil of ${h.name}.`, `West lies the village; east runs ${ROAD} into ${this.F.wild}. Somewhere beyond is ${this.F.capital}, seat of ${this.F.ruler}.`]) });
-    if (this.girl) this.things.push({ x: 0, y: 0, r: 12, hintY: 0, use: () => this.girlTalk() });
+    // Round 10: keep a direct handle (the update loop used to move whatever was last in `things`, which after Round 9 was the road post)
+    if (this.girl) { this.girlThing = { x: 0, y: 0, r: 12, hintY: 0, priority: 2, use: () => this.girlTalk() }; this.things.push(this.girlThing); }
     // Round 9: the road post at the west end of the village opens the world map
-    this.add.image(20, 134, 'hl_sign').setOrigin(0.5, 1).setDepth(134).setTint(0xffe0a0);
-    L(light(this, 20, 118, 0.3, 0xffd070, 0.5, 0.2));
-    this.things.push({ x: 22, y: 132, r: 14, hintY: 104, use: () => this.roadPost() });
+    // Round 10 (A8): a map post at both ends of the land, big trigger, wins over Elowen when you stand at it
+    for (const [px, py] of [[20, 134], [HW - 26, 114]]) {
+      this.add.image(px, py, 'hl_sign').setOrigin(0.5, 1).setDepth(py).setTint(0xffe0a0);
+      L(light(this, px, py - 16, 0.3, 0xffd070, 0.5, 0.2));
+      this.add.text(px, py - 36, 'E: Map', { fontFamily: FONT_UI, fontSize: '8px', color: '#ffe8a8', stroke: '#1a1220', strokeThickness: 2, resolution: 4 }).setOrigin(0.5, 1).setDepth(py + 1);
+      this.things.push({ x: px, y: py - 2, r: 24, hintY: py - 30, priority: 20, use: () => this.roadPost() });
+    }
 
     // HUD
-    this.coinTxt = this.ui.add.text(940, 14, '', { fontFamily: 'Pixelify Sans, monospace', fontSize: '18px', color: '#e9cc7a', stroke: '#120d18', strokeThickness: 4 }).setOrigin(1, 0).setDepth(7);
-    this.clockTxt = this.ui.add.text(940, 38, '', { fontFamily: 'Pixelify Sans, monospace', fontSize: '14px', color: '#c8d4e8', stroke: '#120d18', strokeThickness: 4 }).setOrigin(1, 0).setDepth(7);
+    this.coinTxt = this.ui.add.text(940, 62, '', { fontFamily: FONT_UI, fontSize: '18px', color: '#e9cc7a', stroke: '#120d18', strokeThickness: 4 }).setOrigin(1, 0).setDepth(7);
+    this.clockTxt = this.ui.add.text(940, 86, '', { fontFamily: FONT_UI, fontSize: '14px', color: '#c8d4e8', stroke: '#120d18', strokeThickness: 4 }).setOrigin(1, 0).setDepth(7);
     this.events.once('shutdown', () => { this.coinTxt?.destroy(); this.clockTxt?.destroy(); });
     this.events.on('pause', () => { this.coinTxt?.setVisible(false); this.clockTxt?.setVisible(false); });
     this.events.on('resume', () => { this.coinTxt?.setVisible(true); this.clockTxt?.setVisible(true); this.refreshHud(); });
@@ -275,7 +283,49 @@ export class HomelandScene extends RoomScene {
   private get F(): Folk { return FOLK[this.house]; }
 
   // ---------- NPCs ----------
+  /** Round 10 (A9): each foreign land's well, elder and villager are its own, with their own outcomes. */
+  private async foreignWell() {
+    const H = this.house, key = `fwell_${H}`;
+    const W: Record<HouseId, [string, string[], string[]]> = {
+      baylor: ['The cistern is guarded by a man with a ledger: one cup per traveller, by order of the High Warlord.', ['Pay 2 marks for a second cup for Elowen', 'Drink your one cup and move on'], ['He waives the fee when he sees the girl. “Bears look after cubs.”', 'The water is warm and tastes of iron.']],
+      sisaliss: ['Seven stones ring the well, each carved with a serpent. One has fallen into the grass.', ['Set the fallen stone back in its place', 'Leave it'], ['The grass goes quiet the moment the stone is back. A watching woman nods, satisfied.', 'Somewhere in the grass, something hisses.']],
+      walton: ['A wishing fountain, but a sign says wishes cost 1 mark and are taxed.', ['Pay the tax and wish', 'Fish out a coin for yourself (dark)'], ['A clerk stamps a receipt for your wish. Very Walton.', 'Nobody saw. Probably.']],
+      embera: ['A firepit beside a frozen well. Locals take turns keeping both alive through the night.', ['Take a turn: break the ice and feed the fire', 'Warm your hands and go'], ['By morning your arms ache and the whole village knows your name.', 'The fire is warm. The ice is someone else’s problem.']],
+      mithius: ['A well that whispers. Locals drop folded notes in it, unread.', ['Write a note to someone you lost', 'Fish a note out and read it (dark)'], ['You write it. You feel lighter, and a little watched.', '“I know what you did,” it says. It is not addressed to you. You hope.']],
+      chosen: ['A tide-pool shrine. Pilgrims leave a shell and take a different one.', ['Leave something of yours, take a shell', 'Take a shell and leave nothing'], ['The shell you take is warm, as if it was waiting for you.', 'A gull screams at you all the way back to the road.']],
+    };
+    const [q, o, a] = W[H];
+    if (recall(key)) { await this.say(q); return; }
+    const c = await this.ui.choose(q, o);
+    if (c < 0) return;
+    remember(key);
+    if (H === 'baylor' && c === 0) { Coin.add(0); if (world().companion) changeTrust(2); }
+    if (H === 'walton' && c === 0 && !Coin.spend(1)) { Sfx.deny(); await this.say('You have no mark to spare.'); return; }
+    if (H === 'walton' && c === 1) Coin.add(3);
+    this.refreshHud();
+    await this.say(a[c]);
+    const dark = (H === 'walton' || H === 'mithius') && c === 1;
+    if (c === 0) this.change(H, 3, undefined, `${houseById(H).name} remembers small kindnesses`);
+    else if (dark || H === 'chosen') this.change(H, -2);
+    await this.kindle(c === 0 ? 'kind' : dark ? 'dark' : 'kind');
+  }
+
+  private async foreignElder() {
+    const H = this.house, F = this.F, key = `felder_${H}`;
+    const L: Record<HouseId, string[]> = {
+      baylor: ['“A stranger who walks in the noon sun is either brave or lost. Sit. Have dates.”', `“In ${F.village} we judge a guest by how they treat the water-sellers.”`],
+      sisaliss: ['“You came through the tallgrass without the grass taking you. Interesting.”', '“We remember every insult for a hundred years. Every kindness too. Choose which.”'],
+      walton: ['“Welcome, welcome! Everything here has a price, friend, but the advice is free. Once.”', '“Pay your debts and the harbour will love you.”'],
+      embera: ['“Cold out there. Colder north. Nobody goes further north.”', '“If you see the fires go out on the Burning Peak, run.”'],
+      mithius: ['“The dead keep better secrets than the living. Mostly.”', '“Do not go down the stairs that only go down.”'],
+      chosen: ['“The stars told the Hierophant a stranger would come. They tell her a lot of things.”', '“Leave a shell at the tide-pool. It is polite.”'],
+    };
+    if (!recall(key)) { remember(key); await this.say(L[H], F.elder); this.change(H, 1, undefined, `${F.elder} welcomed you`); return; }
+    await this.say(L[H][1], F.elder);
+  }
+
   private async elder() {
+    if (this.visiting) return this.foreignElder();
     const own = this.house;
     const w = world();
     if (!recall('metElder')) {
@@ -351,6 +401,10 @@ export class HomelandScene extends RoomScene {
   }
 
   private async villagerTalk() {
+    if (this.visiting) {
+      const R: Record<HouseId, string> = { baylor: '“The Warlord’s riders went east last night. Toward Sisaliss. Again.”', sisaliss: '“A Baylor bear was seen at the river ford. Bad omen. Very bad.”', walton: '“Three ships came in light this week. Somebody is hoarding grain.”', embera: '“The north wind smells of ash lately. Don’t tell the children.”', mithius: '“Someone opened a door in the Under-Vaults. Nobody will say who.”', chosen: '“The tide came in twice yesterday. The priests won’t talk about it.”' };
+      await this.say(R[this.house], this.F.villager); return;
+    }
     const n = bump('villagerTalks');
     const rumours = [
       'They say the seasons hit hardest at the top of the world.',
@@ -382,6 +436,7 @@ export class HomelandScene extends RoomScene {
 
   /** The well: small favours and a dispute between two rival houses (Baylor and Sisaliss hate each other). */
   private async well() {
+    if (this.visiting) return this.foreignWell();
     if (this.favourFree('dispute')) {
       const c = await this.ui.choose('At the well, a Baylor caravan guard and a Sisaliss silk-seller are nose to nose over a bolt of silk soaked in the trough.', ['Side with the Baylor guard (“Your silk, your fault.”)', 'Side with the Sisaliss seller (“He knocked it in.”)', 'Split the cost (pay 4 marks)', 'Stay out of it'], 'The Well');
       if (c === 3 || c < 0) { await this.say('They are still shouting when you walk away.'); return; }
@@ -670,11 +725,36 @@ export class HomelandScene extends RoomScene {
     else { if (!Recorded.play('draw', 0.5)) Sfx.select(); await this.say(`Equipped: ${itemById(id).name}.`); }
   }
 
+  /** Round 10 (A9): one small local event per foreign land instead of Oswin's cart. Standing goes to the land's own house. */
+  private async localEvent() {
+    const H = this.house, hn = houseById(H).name, key = `local_${H}`;
+    const E: Record<HouseId, { who: string; ask: string; opts: string[]; out: (c: number) => Promise<void> }> = {
+      baylor: { who: 'Saffa the Water-Seller', ask: 'A water-seller kneels over three burst skins, the sand drinking every drop. “The noon market is an hour away…”', opts: ['Give her your own water', 'Offer to carry her last good skin to market', 'Walk on'],
+        out: async (c) => { if (c === 0) { this.change(H, 5, undefined, `Gave water to ${hn}`); await this.kindle('kind'); await this.say('“Water given in the desert is never forgotten. Never.”', 'Saffa'); } else if (c === 1) { Coin.add(4); this.refreshHud(); this.change(H, 2); await this.say('You haul it to the market. She presses 4 marks on you and will not take them back.', 'Saffa'); } } },
+      sisaliss: { who: 'Old Venn the Herdsman', ask: 'An old herdsman leans on his crook. “My best ewe wandered into the tallgrass. The grass whispers, and I don’t like what it says.”', opts: ['Wade in and find her', 'Tell him the wolves have had her by now', 'Walk on'],
+        out: async (c) => { if (c === 0) { passHours(1); this.change(H, 5, undefined, `Found a ${hn} herdsman's ewe`); await this.kindle('kind'); await this.say(['An hour later you lead the ewe back, burrs in your cloak.', '“The grass told me a stranger would help. I didn’t believe it.”'], 'Old Venn'); } else if (c === 1) { this.change(H, -2); await this.say('He looks at the grass a long while, then walks into it alone.'); } } },
+      walton: { who: 'Pip the Harbour Runner', ask: 'A runner boy flashes a merchant’s ledger. “Found it on the quay. Prices, debts, who owes who. Worth a lot to the right person…”', opts: ['Return it to the merchant guild', 'Buy it and sell the secrets (dark)', 'Walk on'],
+        out: async (c) => { if (c === 0) { this.change(H, 5, undefined, `Returned a ${hn} guild ledger`); Coin.add(3); this.refreshHud(); await this.say('The guild clerk pays a small finder’s fee and writes your name in a much nicer book.', 'Pip'); } else if (c === 1) { Coin.add(12); this.refreshHud(); this.change(H, -5, undefined, 'Sold guild secrets'); await this.kindle('dark'); await this.say('The secrets sell fast. Somewhere a merchant is ruined by morning.'); } } },
+      embera: { who: 'Hild the Ice-Fisher', ask: 'Out on the frozen pond, the ice cracks with a sound like a whip. A fisher is waist-deep in black water, clawing at the edge.', opts: ['Crawl out flat and pull her free', 'Throw her your cloak as a rope', 'Walk on'],
+        out: async (c) => { if (c === 0) { this.cameras.main.shake(250, 0.004); this.change(H, 6, undefined, `Pulled a ${hn} fisher from the ice`); await this.kindle('kind'); await this.say('You drag her out, both of you shaking. “Ember-blessed,” she chatters. “You’re ember-blessed.”', 'Hild'); } else if (c === 1) { this.change(H, 3); await this.say('She hauls herself out on your cloak. It will dry. Probably.', 'Hild'); } } },
+      mithius: { who: 'Brother Quiet', ask: 'A gravedigger who does not speak points at a stranger’s body by the barrow and then at his one shovel.', opts: ['Help him dig', 'Search the body first (dark)', 'Walk on'],
+        out: async (c) => { if (c === 0) { passHours(1); this.change(H, 5, undefined, `Buried a stranger with ${hn}`); await this.kindle('kind'); await this.say('You dig until dusk. He bows once, very low. The Shade Conclave hears about everything.'); } else if (c === 1) { Coin.add(9); this.refreshHud(); this.change(H, -4); await this.kindle('dark'); await this.say('9 marks and a ring. Brother Quiet watches you the whole time, and says nothing, loudly.'); } } },
+      chosen: { who: 'Nalu the Pearl-Diver', ask: 'A diver holds up a pearl as big as a thumbnail. “The Hierophant says a pearl must be prayed over before it is sold. Pray with me?”', opts: ['Kneel and pray with her', 'Buy the pearl as it is (10)', 'Walk on'],
+        out: async (c) => { if (c === 0) { this.change(H, 5, undefined, `Prayed with a ${hn} diver`); await this.kindle('kind'); await this.say('The surf hushes while you pray. When you open your eyes she has tucked a shell into your pocket.', 'Nalu'); } else if (c === 1) { if (Coin.spend(10)) { this.refreshHud(); this.change(H, -2); await this.say('She takes the coin, but not happily. Unblessed pearls are bad luck here.', 'Nalu'); } else { Sfx.deny(); await this.say('You can’t afford it.'); } } } },
+    };
+    const e = E[H];
+    if (recall(key)) { await this.say(`${e.who} nods to you as you pass.`); return; }
+    const c = await this.ui.choose(e.ask, e.opts, e.who);
+    if (c < 0 || c === e.opts.length - 1) return;
+    remember(key);
+    await e.out(c);
+  }
+
   private async traveller() {
     const th = travellerHouse(this.house);
     const hn = houseById(th).name;
     if (recall('cartHelped') && this.favourFree('toll')) {
-      const c = await this.ui.choose(`${this.F.guard} wants a toll of 6 marks before ${TRADER} may pass into the village.`, [`Speak for the trader (${hn} pleased, your house annoyed)`, `Back the toll (your house pleased, ${hn} annoyed)`, 'Stay out of it'], TRADER);
+      const c = await this.ui.choose(`${TRADER} grumbles: the gate in ${this.F.village} wants a toll of 6 marks before he may pass into the village.`, [`Speak for the trader (${hn} pleased, ${houseById(this.house).name} annoyed)`, `Back the toll (${houseById(this.house).name} pleased, ${hn} annoyed)`, 'Stay out of it'], TRADER);
       if (c === 2 || c < 0) return;
       this.useFavour('toll');
       if (c === 0) { await this.say('The guard grumbles and waves the cart through.'); return this.showChanges(deeds([[th, 4], [this.house, -3]]), `Waived the toll for ${hn}`); }
@@ -722,7 +802,21 @@ export class HomelandScene extends RoomScene {
       : t >= 40 ? ['“…Are we still going home?”', '“I liked you better on the road.”', '“Knights are supposed to help people.”']
         : t >= 20 ? ['She keeps her distance and doesn’t answer.', '“Please don’t sell me too.”', '“I’ll find my own way home if I have to.”']
           : ['She won’t speak to you at all.', 'She stares at the ground. She has stopped asking about home.'];
-    await this.say([lines[(n - 1) % lines.length], `(${GIRL.name}'s trust: ${trustLabel(t)}, ${t}/100)`], GIRL.name);
+    await this.say(lines[(n - 1) % lines.length], GIRL.name);
+    if (t < 20) { await this.say(`(${GIRL.name}'s trust: ${trustLabel(t)}, ${t}/100)`); return; }
+    // Round 10 (XVI): real conversations
+    const opts = ['How are you holding up?', 'Tell me about your home.', 'What happened before I found you?', 'Stay close to me.', 'Never mind.'];
+    const c = await this.ui.choose(`${GIRL.name} looks up at you. (Trust: ${trustLabel(t)}, ${t}/100)`, opts, GIRL.name);
+    if (c === 0) {
+      await this.say(t >= 60 ? ['“My feet hurt. But I’m not scared anymore. Mostly.”', 'She bumps her shoulder against your arm.'] : ['“I’m fine.” She is not fine. She is holding her whistle so tightly her knuckles are white.'], GIRL.name);
+      if (!recall('elowenAsked')) { remember('elowenAsked'); changeTrust(2); }
+    } else if (c === 1) {
+      await this.say([`“There were banners. Like the ones on your cloak.”`, '“Mum sang when she baked. I don’t remember the words anymore… that’s the worst part.”'], GIRL.name);
+    } else if (c === 2) {
+      await this.say(['She is quiet for a long time.', `“The men with the red hands came at night. I ran. I don’t know who else ran.”`, '“Please don’t ask me about it again. Not yet.”'], GIRL.name);
+    } else if (c === 3) {
+      await this.say(t >= 40 ? '“I will. You’re the only one who came.”' : '“…Okay.” She stays a careful two steps behind.', GIRL.name);
+    }
   }
 
   private horseState() {
@@ -798,16 +892,23 @@ export class HomelandScene extends RoomScene {
     if (this.girl && this.girlSh) this.girlSh.setPosition(this.girl.x, this.girl.y - 0.5).setDepth(this.girl.y - 0.6);
     if (this.villager && this.villagerThing) { const v = this.villagerThing; v.x = this.villager.x; v.y = this.villager.y + 4; v.hintY = this.villager.y - 30; }
     if (this.girl) {
-      const g = this.things[this.things.length - 1];
+      const g = this.girlThing!;
       g.x = this.girl.x; g.y = this.girl.y + 3; g.hintY = this.girl.y - 26;
       const last = this.trail[this.trail.length - 1];
       if (!last || Math.hypot(last.x - this.player.x, last.y - this.player.y) > 1.5) this.trail.push({ x: this.player.x, y: this.player.y });
-      if (this.trail.length > 12) {
-        const p = this.trail.shift()!;
-        const dx = p.x - this.girl.x;
-        this.girl.setPosition(p.x, p.y);
-        if (Math.abs(dx) > 0.2) { this.girl.setFlipX(dx < 0); if (this.girl.anims.currentAnim?.key !== 'npc_girl_side' || !this.girl.anims.isPlaying) this.girl.play('npc_girl_side'); }
-      } else if (this.girl.anims.isPlaying) this.girl.anims.stop();
+      // Round 10 (XIX): she walks smoothly toward the trail point with a proper walk cycle, and only stops after a moment of stillness
+      if (this.trail.length > 12) this.gTarget = this.trail.shift()!;
+      if (this.gTarget) {
+        const dx = this.gTarget.x - this.girl.x, dy = this.gTarget.y - this.girl.y, d = Math.hypot(dx, dy);
+        if (d > 0.1) {
+          const step = Math.min(d, 90 * Math.min(dt, 50) / 1000);
+          this.girl.setPosition(this.girl.x + (dx / d) * step, this.girl.y + (dy / d) * step);
+          if (Math.abs(dx) > 0.4) this.girl.setFlipX(dx < 0);
+          const k = Math.abs(dx) >= Math.abs(dy) ? 'npc_girl_side' : dy > 0 ? 'npc_girl_down' : 'npc_girl_up';
+          if (this.girl.anims.currentAnim?.key !== k || !this.girl.anims.isPlaying) this.girl.play(k, true);
+          this.gIdle = 0;
+        } else if (++this.gIdle > 10 && this.girl.anims.isPlaying) { this.girl.anims.stop(); this.girl.setFrame(FRAME.side); }
+      }
       this.girl.setDepth(this.girl.y);
     }
     if (!this.busy && !this.ui.talking && Controls.key('KeyI')) { Sfx.select(); openOverlay(this, 'Bag'); }

@@ -53,7 +53,7 @@ export class UIScene extends Phaser.Scene {
     g.lineStyle(1, COLORS.gold, 0.35).strokeRoundedRect(6, 6, 788, 106, 7);
     g.fillStyle(0xffffff, 0.05).fillRect(10, 8, 780, 2);
     for (const [cx, cy] of [[10, 10], [790, 10], [10, 108], [790, 108]]) g.fillStyle(COLORS.gold, 1).fillCircle(cx, cy, 3);
-    this.boxText = this.add.text(30, 24, '', { fontFamily: FONT_UI, fontSize: '26px', color: COLORS.paper, wordWrap: { width: 740 }, lineSpacing: 6 });
+    this.boxText = this.add.text(30, 16, '', { fontFamily: FONT_UI, fontSize: '24px', color: COLORS.paper, wordWrap: { width: 730 }, lineSpacing: 2 });
     this.arrow = this.add.text(770, 88, '▼', { fontFamily: FONT_UI, fontSize: '18px', color: COLORS.goldText });
     this.tweens.add({ targets: this.arrow, y: 92, duration: 400, yoyo: true, repeat: -1 });
     this.box = this.add.container(80, 404, [g, this.boxText, this.arrow]).setDepth(10).setVisible(false);
@@ -115,7 +115,7 @@ export class UIScene extends Phaser.Scene {
     this.menuBtn = this.add.text(GAME_W - 22, 20, '☰', { fontFamily: FONT_UI, fontSize: '34px', color: COLORS.paper, stroke: '#120d18', strokeThickness: 5 })
       .setOrigin(1, 0).setDepth(6).setAlpha(0.7).setVisible(false).setInteractive({ useHandCursor: true });
     this.menuBtn.on('pointerdown', () => { const r = this.pausable(); if (r) r.openPause(); });
-    // Round 6: fullscreen button (also F, and in Settings)
+    // Round 6: fullscreen button (also in Settings)
     this.add.text(GAME_W - 70, 24, '⛶', { fontFamily: FONT_UI, fontSize: '26px', color: COLORS.paper, stroke: '#120d18', strokeThickness: 5 })
       .setOrigin(1, 0).setDepth(6).setAlpha(0.55).setInteractive({ useHandCursor: true })
       .on('pointerover', function (this: Phaser.GameObjects.Text) { this.setAlpha(1); })
@@ -213,6 +213,10 @@ export class UIScene extends Phaser.Scene {
   }
 
   private showLine(s: string) {
+    // Round 10: shrink long lines so three (or four) lines always fit the box
+    this.boxText.setFontSize(24).setText(s);
+    if (this.boxText.height > 96) this.boxText.setFontSize(20);
+    if (this.boxText.height > 96) this.boxText.setFontSize(17);
     this.full = s;
     this.typed = 0;
     this.boxText.setText('');
@@ -228,13 +232,25 @@ export class UIScene extends Phaser.Scene {
     });
   }
 
+  /** Round 10 (A11): drop any open dialogue or menu (scene changes, map opening). A dropped choice answers -1. */
+  reset() {
+    const p = this.pending as { kind: string; resolve: (v?: number) => void } | null;
+    this.pending = null;
+    this.choiceTexts.forEach((t) => t.destroy());
+    this.choiceTexts = [];
+    this.closeBox();
+    if (p) p.resolve(p.kind === 'choose' ? -1 : undefined);
+  }
+
   choose(prompt: string, options: string[], speaker?: string): Promise<number> {
+    if (this.pending) this.reset(); // never stack two menus
     Controls.clear();
     Controls.navQueue.length = 0;
     this.openBox(speaker);
     this.full = prompt;
     this.typed = prompt.length;
-    this.boxText.setText(prompt);
+    this.boxText.setFontSize(24).setText(prompt);
+    if (this.boxText.height > 96) this.boxText.setFontSize(20);
     this.arrow.setVisible(false);
     this.choiceTexts?.forEach((t) => t.destroy()); // never leave an older menu on screen
     this.choiceTexts = options.map((o, i) =>
