@@ -3,6 +3,7 @@ import { Controls } from '../core/controls';
 import { Sfx } from '../core/audio';
 import { COLORS, FONT_TITLE, FONT_UI, GAME_H, GAME_W } from '../core/constants';
 import { toggleFullscreen } from '../core/display';
+import { portraitFor, exprFor } from '../art/portraits';
 
 type Pending = { kind: 'say'; lines: string[]; idx: number; resolve: () => void } | { kind: 'choose'; options: string[]; idx: number; resolve: (i: number) => void };
 
@@ -28,6 +29,12 @@ export class UIScene extends Phaser.Scene {
   private stick?: { base: Phaser.GameObjects.Arc; knob: Phaser.GameObjects.Arc; btn: Phaser.GameObjects.Container; id: number | null; ox: number; oy: number };
   touchEnabled = true;
   private blipT = 0;
+  // Round 11 (G4): animated speaker portrait
+  private face!: Phaser.GameObjects.Image;
+  private faceFrame!: Phaser.GameObjects.Graphics;
+  private faceExpr = 0;
+  private blinkT = 2500;
+  private mouthT = 0;
 
   constructor() {
     super({ key: 'UI', active: false });
@@ -56,7 +63,9 @@ export class UIScene extends Phaser.Scene {
     this.boxText = this.add.text(30, 16, '', { fontFamily: FONT_UI, fontSize: '24px', color: COLORS.paper, wordWrap: { width: 730 }, lineSpacing: 2 });
     this.arrow = this.add.text(770, 88, '▼', { fontFamily: FONT_UI, fontSize: '18px', color: COLORS.goldText });
     this.tweens.add({ targets: this.arrow, y: 92, duration: 400, yoyo: true, repeat: -1 });
-    this.box = this.add.container(80, 404, [g, this.boxText, this.arrow]).setDepth(10).setVisible(false);
+    this.faceFrame = this.add.graphics().fillStyle(0x000000, 0.35).fillRect(10, 12, 100, 100).lineStyle(2, COLORS.gold, 0.9).strokeRect(11, 13, 98, 98).setVisible(false);
+    this.face = this.add.image(61, 63, '__DEFAULT').setDisplaySize(96, 96).setVisible(false);
+    this.box = this.add.container(80, 404, [g, this.faceFrame, this.face, this.boxText, this.arrow]).setDepth(10).setVisible(false);
     const tg = this.add.graphics();
     this.tagG = tg;
     tg.fillStyle(COLORS.gold, 1).fillRoundedRect(0, 0, 160, 34, 6);
@@ -155,6 +164,17 @@ export class UIScene extends Phaser.Scene {
     const overlay = ['Sheet', 'Codex', 'Bag', 'Settings'].some((k) => this.scene.isActive(k));
     this.fsBtn?.setVisible(!overlay);
     const p = this.pending;
+    if (this.face?.visible && this.box.visible) {
+      // blink every few seconds; flap the mouth while the line types
+      this.blinkT -= dt;
+      const blink = this.blinkT < 0;
+      if (this.blinkT < -130) this.blinkT = 2200 + Math.random() * 2600;
+      const talking = p?.kind === 'say' && this.typed < this.full.length;
+      this.mouthT += dt;
+      const st = blink ? 1 : talking ? [2, 3, 0, 3][Math.floor(this.mouthT / 95) % 4] : 0;
+      const fr = this.faceExpr * 4 + st;
+      if (this.face.frame.name !== String(fr)) this.face.setFrame(fr);
+    }
     if (!p) return;
     if (p.kind === 'say') {
       if (this.typed < this.full.length) {
@@ -201,6 +221,10 @@ export class UIScene extends Phaser.Scene {
   private openBox(speaker?: string) {
     this.box.setVisible(true).setAlpha(1);
     this.nameTag.setVisible(!!speaker);
+    const key = portraitFor(this, speaker);
+    this.face.setVisible(!!key); this.faceFrame.setVisible(!!key);
+    if (key) { this.face.setTexture(key, 0).setDisplaySize(96, 96); this.boxText.setX(126).setWordWrapWidth(640); }
+    else this.boxText.setX(30).setWordWrapWidth(730);
     if (speaker) {
       this.nameText.setText(speaker);
       const w = Math.max(160, Math.ceil(this.nameText.width) + 36);
@@ -222,6 +246,7 @@ export class UIScene extends Phaser.Scene {
     if (this.boxText.height > 96) this.boxText.setFontSize(20);
     if (this.boxText.height > 96) this.boxText.setFontSize(17);
     this.full = s;
+    this.faceExpr = exprFor(s);
     this.typed = 0;
     this.boxText.setText('');
   }
@@ -252,6 +277,7 @@ export class UIScene extends Phaser.Scene {
     Controls.navQueue.length = 0;
     this.openBox(speaker);
     this.full = prompt;
+    this.faceExpr = exprFor(prompt);
     this.typed = prompt.length;
     this.boxText.setFontSize(24).setText(prompt);
     if (this.boxText.height > 96) this.boxText.setFontSize(20);
