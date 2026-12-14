@@ -14,6 +14,7 @@ import { heroTexture } from '../art/hero';
 import { BIOMES, makeHomeland } from '../art/homeland';
 import { makeNpcs } from '../art/npcs';
 import { grade } from '../fx/hd2d';
+import { arrowFx, itemFx, skillFx } from '../fx/battlefx';
 import { UIScene } from '../systems/ui';
 import { gainXp, useStat } from '../systems/progress';
 import { Coin, addItem, bump, deed, itemById, recall, remember, world } from '../systems/world';
@@ -250,6 +251,7 @@ export class BattleScene extends Phaser.Scene {
         if (this.sta < 4) { Sfx.deny(); await this.say(`Too tired for ${sk.name} (needs 4 stamina, you have ${this.sta}). Defend to catch your breath.`, 1100); continue; }
         this.sta -= 4;
         if (sk.target === 'self') {
+          { const hs = this.spr.get(u)!; await skillFx(this, house, { x: hs.x, y: hs.y - 80 }, { x: hs.x, y: hs.y - 80 }); }
           u.hp = Math.min(u.maxHp, u.hp + 12); u.st.bleed = 0; u.cd = sk.cd;
           Sfx.chime(); this.pop(u, '+12', '#8af08a');
           await this.say(`${sk.name}: light closes your wounds.`, 900);
@@ -259,6 +261,7 @@ export class BattleScene extends Phaser.Scene {
         if (!t) continue;
         u.cd = sk.cd;
         await this.lunge(u, t);
+        { const hs = this.spr.get(u)!, ts = this.spr.get(t)!; await skillFx(this, house, { x: hs.x, y: hs.y - 80 }, { x: ts.x, y: ts.y - 80 }); }
         if (house === 'baylor') { const h = strike(u, t, 1.6); this.report(u, h, sk.name); if (!h.miss && Math.random() < 0.4) { h.target.st.stun = 1; await this.say(`${h.target.name} is stunned!`, 600); } }
         else if (house === 'sisaliss') { for (let i = 0; i < 2; i++) { const h = strike(u, t, 0.7); this.report(u, h, sk.name); if (!h.miss) h.target.st.bleed = 3; await this.wait(250); } }
         else if (house === 'walton') this.report(u, strike(u, t, 1.3, { pierce: true, sure: true }), sk.name);
@@ -289,7 +292,7 @@ export class BattleScene extends Phaser.Scene {
           const t = it.id === 'poison' ? await this.target(this.foes()) : null;
           if (it.id === 'poison' && !t) continue;
           addItem(it.id, -1);
-          Sfx.whoosh();
+          { const us = this.spr.get(u); await itemFx(this, it.id, (t ? [t] : this.foes()).map((f) => { const fs = this.spr.get(f)!; return { x: fs.x, y: fs.y - 80 }; }), us ? { x: us.x + 20, y: us.y - 100 } : undefined); }
           if (t) { t.st.bleed = 4; t.st.weak = 2; this.pop(t, 'poisoned', '#9af07a'); await this.say(`${u.name} throws a Poison Vial. ${t.name} bleeds and weakens.`, 900); }
           else { for (const f of this.foes()) { hurt(f, 9); this.pop(f, '9', '#ff9a4a'); } this.cameras.main.shake(200, 0.008); await this.say(`${u.name} hurls a Fire Flask! Flames wash over every foe.`, 900); }
           return this.afterHits();
@@ -302,7 +305,8 @@ export class BattleScene extends Phaser.Scene {
         u.hp = Math.min(u.maxHp, u.hp + heal);
         if (it.id === 'bandage') u.st.bleed = 0;
         if (perk('caul_master') && ['draught', 'ox'].includes(it.id)) { u.st.bleed = 0; u.st.weak = 0; u.st.guard = true; }
-        Sfx.chime(); if (heal) this.pop(u, `+${heal}`, '#8af08a');
+        { const us = this.spr.get(u)!; await itemFx(this, it.id, [{ x: us.x, y: us.y - 80 }]); }
+        if (heal) this.pop(u, `+${heal}`, '#8af08a');
         await this.say(`${u.name} uses a ${it.name}.${it.id === 'ox' ? ' Rallied for 3 turns!' : ''}`, 800);
         this.refresh();
         return;
@@ -536,6 +540,7 @@ export class BattleScene extends Phaser.Scene {
     }
     if (perk('cruel') && t.hp < t.maxHp / 2) mult *= 1.2;
     await this.lunge(u, t, bow ? 0.25 : 0.55);
+    if (bow) { const hs = this.spr.get(u)!, ts = this.spr.get(t)!; await arrowFx(this, { x: hs.x + 30, y: hs.y - 90 }, { x: ts.x, y: ts.y - 85 }); }
     const saved = { atk: u.atk, crit: u.crit };
     u.atk += atkB; u.crit = sure ? 100 : u.crit + critB;
     const h = strike(u, t, mult, bow ? { sure } : sure ? { sure } : {});
