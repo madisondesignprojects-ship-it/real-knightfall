@@ -64,7 +64,7 @@ export class UIScene extends Phaser.Scene {
     this.nameTag = this.add.container(100, 384, [tg, this.nameText]).setDepth(11).setVisible(false);
 
     // objective note (a line in the boy's head, not a tutorial)
-    this.objText = this.add.text(28, 24, '', { fontFamily: FONT_UI, fontSize: '22px', color: COLORS.paper, stroke: '#120d18', strokeThickness: 5 }).setAlpha(0).setDepth(4);
+    this.objText = this.add.text(28, 24, '', { fontFamily: FONT_UI, fontSize: '20px', color: COLORS.paper, stroke: '#120d18', strokeThickness: 5, wordWrap: { width: 760 }, lineSpacing: 2 }).setAlpha(0).setDepth(4);
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.pending) {
@@ -116,7 +116,7 @@ export class UIScene extends Phaser.Scene {
       .setOrigin(1, 0).setDepth(6).setAlpha(0.7).setVisible(false).setInteractive({ useHandCursor: true });
     this.menuBtn.on('pointerdown', () => { const r = this.pausable(); if (r) r.openPause(); });
     // Round 6: fullscreen button (also in Settings)
-    this.add.text(GAME_W - 70, 24, '⛶', { fontFamily: FONT_UI, fontSize: '26px', color: COLORS.paper, stroke: '#120d18', strokeThickness: 5 })
+    this.fsBtn = this.add.text(GAME_W - 70, 24, '⛶', { fontFamily: FONT_UI, fontSize: '26px', color: COLORS.paper, stroke: '#120d18', strokeThickness: 5 })
       .setOrigin(1, 0).setDepth(6).setAlpha(0.55).setInteractive({ useHandCursor: true })
       .on('pointerover', function (this: Phaser.GameObjects.Text) { this.setAlpha(1); })
       .on('pointerout', function (this: Phaser.GameObjects.Text) { this.setAlpha(0.55); })
@@ -133,6 +133,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   private menuBtn!: Phaser.GameObjects.Text;
+  private fsBtn!: Phaser.GameObjects.Text;
 
   /** The walkable scene that can be paused right now, if any. */
   private pausable(): (Phaser.Scene & { openPause(): void; busy: boolean }) | null {
@@ -150,6 +151,9 @@ export class UIScene extends Phaser.Scene {
 
   update(_t: number, dt: number) {
     this.menuBtn?.setVisible(!!this.pausable());
+    // Round 11: full-screen menus own the top-right corner (their tabs sat under the button)
+    const overlay = ['Sheet', 'Codex', 'Bag', 'Settings'].some((k) => this.scene.isActive(k));
+    this.fsBtn?.setVisible(!overlay);
     const p = this.pending;
     if (!p) return;
     if (p.kind === 'say') {
@@ -253,9 +257,11 @@ export class UIScene extends Phaser.Scene {
     if (this.boxText.height > 96) this.boxText.setFontSize(20);
     this.arrow.setVisible(false);
     this.choiceTexts?.forEach((t) => t.destroy()); // never leave an older menu on screen
+    // Round 11: long menus pack tighter so they never climb into the coin/clock HUD (top 120px)
+    const gap = Math.min(44, Math.floor(262 / options.length));
     this.choiceTexts = options.map((o, i) =>
-      this.add.text(GAME_W - 110, 380 - (options.length - i) * 44, o, {
-        fontFamily: FONT_UI, fontSize: '24px', color: COLORS.paper, backgroundColor: '#15121fee', padding: { x: 16, y: 6 },
+      this.add.text(GAME_W - 110, 382 - (options.length - i) * gap, o, {
+        fontFamily: FONT_UI, fontSize: options.length > 5 ? '21px' : '24px', color: COLORS.paper, backgroundColor: '#15121fee', padding: { x: 16, y: gap < 40 ? 3 : 6 },
       }).setOrigin(1, 0).setDepth(12),
     );
     return new Promise((resolve) => {

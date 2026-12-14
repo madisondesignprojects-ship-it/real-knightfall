@@ -72,7 +72,7 @@ export class SheetScene extends Phaser.Scene {
     // tabs
     TABS.forEach((t, i) => {
       const on = i === this.tab;
-      const tx = this.text(150 + i * 230, 28, t.label, 26, on ? COLORS.goldText : COLORS.dim, FONT_TITLE).setOrigin(0.5, 0).setInteractive({ useHandCursor: true });
+      const tx = this.text(130 + i * 205, 30, t.label, 23, on ? COLORS.goldText : COLORS.dim, FONT_TITLE).setOrigin(0.5, 0).setInteractive({ useHandCursor: true });
       tx.on('pointerdown', () => { this.tab = i; this.sel = 0; this.msg = ''; Sfx.select(); this.render(); });
       if (on) this.layer.add(this.add.rectangle(tx.x, 68, tx.width + 20, 2, COLORS.gold));
     });
@@ -100,10 +100,10 @@ export class SheetScene extends Phaser.Scene {
     const hero = Save.data.hero;
     const house = hero ? houseById(hero.house) : null;
     if (house) {
-      const glow = this.add.image(GAME_W - 118, 410, 'glow').setScale(2.4).setTint(house.glow).setAlpha(0.4).setBlendMode(Phaser.BlendModes.ADD);
-      const sg = this.add.image(GAME_W - 118, 410, `sigil_${house.id}`).setDisplaySize(SIGIL_W * 2.8, SIGIL_H * 2.8);
+      const glow = this.add.image(GAME_W - 104, 400, 'glow').setScale(2).setTint(house.glow).setAlpha(0.4).setBlendMode(Phaser.BlendModes.ADD);
+      const sg = this.add.image(GAME_W - 104, 400, `sigil_${house.id}`).setDisplaySize(SIGIL_W * 2.2, SIGIL_H * 2.2);
       this.layer.add([glow, sg]);
-      this.text(GAME_W - 118, 508, house.motto, 13, '#b8a888').setOrigin(0.5, 1).setWordWrapWidth(200).setAlign('center');
+      this.text(GAME_W - 104, 508, house.motto, 13, '#b8a888').setOrigin(0.5, 1).setWordWrapWidth(200).setAlign('center');
     }
     this.text(60, 90, hero ? `${hero.name}${house ? ' · ' + house.name : ''}` : 'Unnamed', 24, COLORS.goldText, FONT_TITLE);
     this.text(60, 128, 'Core stats', 18, COLORS.dim);
@@ -129,8 +129,7 @@ export class SheetScene extends Phaser.Scene {
     SIDE_STATS.forEach((st, i) => {
       const y = 258 + i * 28;
       this.text(x, y, st.name, 18);
-      this.text(x + 260, y, String(p.side[st.id]), 18).setOrigin(1, 0);
-      this.text(x + 280, y + 2, st.group, 13, '#6a6070');
+      this.text(x + 220, y, String(p.side[st.id]), 18).setOrigin(1, 0);
     });
   }
 
