@@ -50,7 +50,9 @@ export function installDisplay(game: Phaser.Game) {
   window.addEventListener('resize', () => setTimeout(smooth, 50));
   setTimeout(smooth, 500);
   // Round 10 (Jacob): F is not bound to fullscreen; in fullscreen, Esc goes to the game (Chromium/Edge keyboard lock)
-  game.scale.on(Phaser.Scale.Events.ENTER_FULLSCREEN, () => { void (navigator as unknown as { keyboard?: { lock?: (k: string[]) => Promise<void> } }).keyboard?.lock?.(['Escape']).catch(() => undefined); });
+  game.scale.on(Phaser.Scale.Events.ENTER_FULLSCREEN, () => { const kb = (navigator as unknown as { keyboard?: { lock?: (k: string[]) => Promise<void> } }).keyboard;
+    const w = window as unknown as { __kfLock?: string };
+    if (!kb?.lock) w.__kfLock = 'unsupported'; else kb.lock(['Escape']).then(() => { w.__kfLock = 'locked'; }, (e) => { w.__kfLock = `error: ${e}`; }); });
   game.scale.on(Phaser.Scale.Events.LEAVE_FULLSCREEN, () => { (navigator as unknown as { keyboard?: { unlock?: () => void } }).keyboard?.unlock?.(); });
 }
 

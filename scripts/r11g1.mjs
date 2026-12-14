@@ -1,0 +1,37 @@
+import { chromium } from 'playwright-core';
+const BASE = process.env.BASE_URL || 'http://localhost:4174/';
+const OUT = '/workspace/knightfall/shots/live/';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
+const pg = await b.newPage({ viewport: { width: Number(process.env.VW || 1920), height: Number(process.env.VH || 1080) } });
+const errors = [];
+pg.on('pageerror', (e) => errors.push(String(e)));
+pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const press = async (k, hold = 160) => { await pg.keyboard.down(k); await sleep(hold); await pg.keyboard.up(k); await sleep(90); };
+const kf = (e) => pg.evaluate(`window.__kf && (${e})`);
+const H = `window.__kf.game.scene.getScene('Homeland')`;
+const waitScene = async (n, s = 30) => { for (let i = 0; i < s * 2; i++) { if (((await kf('window.__kf.scene()')) || []).includes(n)) return true; await sleep(500); } return false; };
+const lines = async () => { for (let i = 0; i < 30; i++) { if (!(await kf('window.__kf.talking()'))) return; if ((await kf(`window.__kf.game.scene.getScene('UI').pending?.kind`)) === 'choose') return; await press('Enter'); await sleep(300); } };
+const S = (n) => `window.__kf.game.scene.getScene('${n}')`;
+const clickGame = async (gx, gy) => { const r = await pg.evaluate(() => { const c = document.querySelector('canvas').getBoundingClientRect(); return { l: c.left, t: c.top, w: c.width, h: c.height }; }); await pg.mouse.click(r.l + gx / 960 * r.w, r.t + gy / 540 * r.h); };
+await pg.goto(BASE);
+await pg.evaluate(() => localStorage.setItem('knightfall.save.v1', JSON.stringify({ v: 1, checkpoint: 'ch2_creation', flags: {}, savedAt: 1 })));
+await pg.reload(); await sleep(Number(process.env.LOADWAIT || 9000)); await press('Enter'); await sleep(1500); await press('Enter');
+console.log('creation', await waitScene('Creation', 20)); await sleep(2500);
+// III: go fullscreen with a real click on the ⛶ button, then type a name
+await clickGame(880, 38); await sleep(1500);
+console.log('fullscreen element', await pg.evaluate(() => document.fullscreenElement?.id ?? null), 'lock', await pg.evaluate(() => window.__kfLock ?? 'none'));
+await kf(`(${S('Creation')}.row = 6, ${S('Creation')}.activate())`); await sleep(400);
+console.log('input focused', await pg.evaluate(() => document.activeElement?.id));
+await pg.keyboard.type('Rowan', { delay: 80 }); await sleep(300); await press('Enter'); await sleep(400);
+console.log('name', await kf(`${S('Creation')}.hero.name`));
+await kf(`(${S('Creation')}.hero.house = 'embera', ${S('Creation')}.refresh())`);
+await kf(`(${S('Creation')}.row = 7, ${S('Creation')}.refresh())`); await sleep(200);
+await pg.screenshot({ path: OUT + 'r11_fullscreen_creation.png' });
+await press('Enter'); await sleep(4000);
+console.log('after start', JSON.stringify(await kf('window.__kf.scene()')), 'still fullscreen', await pg.evaluate(() => !!document.fullscreenElement));
+// A5: F must not toggle; Esc should reach the game
+await press('KeyF'); await sleep(500);
+console.log('after F fullscreen', await pg.evaluate(() => !!document.fullscreenElement));
+console.log('errors', JSON.stringify(errors));
+await b.close();

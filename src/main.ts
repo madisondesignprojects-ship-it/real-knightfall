@@ -37,7 +37,8 @@ const game = new Phaser.Game({
   backgroundColor: '#0b0a10',
   pixelArt: true,
   roundPixels: true,
-  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  // fullscreen the #game wrapper (not a Phaser-made div) so the hidden name input stays inside it (Round 11, fix III)
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, fullscreenTarget: 'game' },
   input: { activePointers: 3 },
   // World scenes first; the UI overlay is last so it draws on top.
   scene: [BootScene, TitleScene, BedroomScene, KitchenScene, StreetScene, ClockScene, BookOpenScene, HoleScene, HollowScene, CreationScene, BookFallScene, HomelandScene, CapitalScene, WorldMapScene, PrisonScene, JoustScene, BattleScene, EndScene, SheetScene, CodexScene, PauseScene, BagScene, SettingsScene, UIScene],
