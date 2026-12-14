@@ -18,6 +18,10 @@ import { notifyStanding } from '../../systems/notify';
 import { markDeed, sky } from '../../systems/sky';
 import { changeTrust, trust, trustLabel } from '../../systems/crime';
 import { ownHouse, setCapital } from '../../systems/travel';
+import { CAPITALS, type LandCtx } from '../ch3/lands';
+import { addFace } from '../../art/portraits';
+import { addItem } from '../../systems/world';
+import { passHours } from '../../systems/time';
 import { Controls } from '../../core/controls';
 import { openOverlay } from '../../core/codex';
 
@@ -119,6 +123,12 @@ export class CapitalScene extends RoomScene {
     const ruler = npc('npc_elder', 835, 108).setScale(1.25).setTint(0xfff0c0);
     light(this, 835, 92, 0.5, 0xffe0a0, 0.4, 0.2);
     void ruler;
+    // Round 11 (G5): a foreign capital has its own resident and event
+    if (!this.own) {
+      const X = CAPITALS[this.house];
+      addFace(X.who, this.house, 'local'); addFace(X.singer.who, this.house, 'local');
+      npc('npc_villager', 660, 128).setTint(X.tint);
+    }
     this.thief = npc('npc_villager', 520, 130, true);
     this.thief.setVisible(!recall(`thief_${this.house}`));
 
@@ -139,6 +149,7 @@ export class CapitalScene extends RoomScene {
     this.things.push({ x: 410, y: 122, r: 14, hintY: 90, use: () => this.say(CITY[this.house].crier, 'Town Crier') });
     this.things.push({ x: 520, y: 134, r: 16, hintY: 104, enabled: () => !!this.thief?.visible, use: () => this.pickpocket() });
     this.things.push({ x: 835, y: 120, r: 22, hintY: 84, use: () => this.audience() });
+    if (!this.own) this.things.push({ x: 660, y: 132, r: 14, hintY: 98, use: () => CAPITALS[this.house].event(this.capCtx()) });
 
     if (b.mood === 'evening') ambient(this, CW, 180, b.ambient, 1);
     dust(this, 0, 40, CW, 110, b.snow ? 0xffffff : 0xfff2d0, b.snow ? 3 : 1.2);
@@ -190,7 +201,31 @@ export class CapitalScene extends RoomScene {
     await this.say(line, 'Gate Captain');
   }
 
+  private capCtx(): LandCtx {
+    return {
+      house: this.house,
+      say: (t, who) => this.say(t, who),
+      choose: (q, o, who) => this.ui.choose(q, o, who),
+      change: (d, why) => this.changes(this.house, d, undefined, why),
+      kindle: (k) => { const lit = markDeed(k); if (lit.length) Sfx.chime(); },
+      coin: (n) => { Coin.add(n); },
+      spend: (n) => { const ok = Coin.spend(n); if (!ok) Sfx.deny(); return ok; },
+      item: (id, n = 1) => addItem(id, n),
+      hours: (n) => passHours(n),
+      shake: () => { Sfx.thud(); this.cameras.main.shake(250, 0.004); },
+      companion: !!world().companion,
+    };
+  }
+
   private async performer() {
+    if (!this.own) {
+      const X = CAPITALS[this.house].singer;
+      const c = await this.ui.choose(X.ask, [`Drop in 2 ${Coin.name}`, 'Ask about it', 'Walk on'], X.who);
+      if (c === 0 && Coin.spend(2)) { await this.say('“Bless you, stranger.”', X.who); markDeed('kind'); }
+      else if (c === 0) await this.say('Your purse is empty. They nod anyway.');
+      if (c === 1) await this.say(X.song, X.who);
+      return;
+    }
     const c = await this.ui.choose('A street singer finishes a ballad about a knight who walked out of a book. The hat at her feet is nearly empty.', [`Drop in 2 ${Coin.name}`, 'Ask about the song', 'Walk on'], 'Street Singer');
     if (c === 0 && Coin.spend(2)) { await this.say('“Bless you! I’ll sing one for you tonight.”', 'Street Singer'); const lit = markDeed('kind'); if (lit.length) await this.say(`A star kindles in the night sky: ${lit.join(', ')}.`); }
     else if (c === 0) await this.say('Your purse is empty. She smiles anyway.');

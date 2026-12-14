@@ -24,6 +24,7 @@ import {
 import { weaponBlock, WEAPONS } from '../../systems/progress';
 import { Sky, advance, clock, passHours } from '../../systems/time';
 import { notifyStanding } from '../../systems/notify';
+import { HOME_LAYOUT, LANDS, landFaces, npcLine, type LandCtx } from './lands';
 import { FOLK, GIRL, HERALD, KNIGHT, ROAD, TRADER, BANDITS, type Folk } from '../../core/names';
 
 type At = 'road' | 'village' | 'wild' | 'tourney';
@@ -74,6 +75,9 @@ export class HomelandScene extends RoomScene {
     this.visiting = this.house !== hero.house;
     const b = BIOMES[this.house];
     const h = houseById(this.house);
+    // Round 11 (G5): a foreign land has its own layout; the homeland keeps the original one
+    const LD = this.visiting ? LANDS[this.house] : undefined;
+    const P = LD ?? HOME_LAYOUT;
     makeHomeland(this, b);
     makeNpcs(this, this.house);
     heroTexture(this, hero, 'hero');
@@ -95,16 +99,16 @@ export class HomelandScene extends RoomScene {
     this.sky = new Sky(this, HW, 180, !!b.snow);
     const L = (g: Phaser.GameObjects.Image) => this.sky.addLight(g);
     const cottage = (x: number, v: number) => { this.add.image(x, 102, `hl_cottage${v}`).setOrigin(0.5, 1).setDepth(102); this.wall(x - 24, 92, 48, 10); L(light(this, x - 14, 82, 0.18, 0xffc060, 0.5, 0.1)); L(light(this, x + 16, 82, 0.18, 0xffc060, 0.5, 0.1)); };
-    cottage(50, 0); cottage(130, 1); cottage(320, 0); cottage(410, 1);
+    P.cottages.forEach(([x, v]) => cottage(x, v));
     // Round 10: every building has a type and a picture sign
     const types: BuildingType[][] = [['home', 'alchemist', 'inn', 'blacksmith'], ['stable', 'temple', 'inn', 'guard']];
-    [50, 130, 320, 410].forEach((x, i) => hangSign(this, x + 13, 70, types[this.visiting ? 1 : 0][i]));
-    hangSign(this, 236, 76, 'store', 105);
+    P.cottages.forEach(([x], i) => hangSign(this, x + 13, 70, types[this.visiting ? 1 : 0][i % 4]));
+    hangSign(this, P.stall + 16, 76, 'store', 105);
     // Round 6: chimney smoke drifting with the wind
-    for (const x of [50, 130, 320, 410]) this.add.particles(x + 12, 58, 'mote', { speedY: { min: -9, max: -5 }, speedX: { min: 2, max: 6 }, scale: { start: 1.2, end: 3.5 }, alpha: { start: 0.35, end: 0 }, lifespan: 4200, frequency: 420, tint: 0xd8d4d0 }).setDepth(101);
-    this.add.image(220, 104, 'hl_stall').setOrigin(0.5, 1).setDepth(104); this.wall(198, 96, 44, 8);
-    this.add.image(268, 120, 'hl_well').setOrigin(0.5, 1).setDepth(120); this.wall(258, 114, 20, 6);
-    for (const x of [90, 180, 365, 455]) { this.add.image(x, 106, 'hl_lantern').setOrigin(0.5, 1).setDepth(106); L(light(this, x, 74, 0.35, 0xffb050, 0.55, 0.15)); L(light(this, x, 104, 0.6, 0xffa040, 0.3)); }
+    for (const [x] of P.cottages) this.add.particles(x + 12, 58, 'mote', { speedY: { min: -9, max: -5 }, speedX: { min: 2, max: 6 }, scale: { start: 1.2, end: 3.5 }, alpha: { start: 0.35, end: 0 }, lifespan: 4200, frequency: 420, tint: 0xd8d4d0 }).setDepth(101);
+    this.add.image(P.stall, 104, 'hl_stall').setOrigin(0.5, 1).setDepth(104); this.wall(P.stall - 22, 96, 44, 8);
+    this.add.image(P.well[0], P.well[1] - 4, 'hl_well').setOrigin(0.5, 1).setDepth(P.well[1] - 4); this.wall(P.well[0] - 10, P.well[1] - 10, 20, 6);
+    for (const x of P.lanterns) { this.add.image(x, 106, 'hl_lantern').setOrigin(0.5, 1).setDepth(106); L(light(this, x, 74, 0.35, 0xffb050, 0.55, 0.15)); L(light(this, x, 104, 0.6, 0xffa040, 0.3)); }
     this.add.image(486, 110, 'hl_sign').setOrigin(0.5, 1).setDepth(110);
     // ---- road (470-860) and wilderness (860+) ----
     const trees = [520, 590, 760, 880, 930, 975, 1010, 1060, 1100, 1190, 1225];
@@ -115,7 +119,8 @@ export class HomelandScene extends RoomScene {
     // Round 6 detail: wildflowers and pebbles along the verges
     const fl = [0xe8d060, 0xe07a9a, 0xb0a0f0, 0xffffff];
     for (let i = 0; i < 90; i++) { const x = (i * 131) % HW, y = 102 + ((i * 53) % 48); if (x > 190 && x < 300 && y < 125) continue; this.add.rectangle(x, y, 1, 1, i % 3 ? fl[i % 4] : 0x8a7a68).setDepth(-150); }
-    this.add.image(668, 118, 'hl_cart').setOrigin(0.5, 1).setDepth(118).setAngle(this.helpedCart() ? 0 : 8); this.wall(650, 112, 36, 6);
+    if (!this.visiting) { this.add.image(668, 118, 'hl_cart').setOrigin(0.5, 1).setDepth(118).setAngle(this.helpedCart() ? 0 : 8); this.wall(650, 112, 36, 6); }
+    LD?.draw(this);
     this.add.image(1168, 104, 'hl_tent').setOrigin(0.5, 1).setDepth(104); this.wall(1146, 96, 46, 8);
     this.add.image(1140, 116, 'hl_fire').setOrigin(0.5, 1).setDepth(116);
     L(light(this, 1140, 108, 0.5, 0xff8030, 0.7, 0.3)); L(light(this, 1140, 118, 1.1, 0xff7020, 0.35));
@@ -139,11 +144,11 @@ export class HomelandScene extends RoomScene {
       this.add.image(x, y - 0.5, 'foot_shadow').setDepth(y - 0.5);
       return this.add.sprite(x, y, key, face === 'down' ? FRAME.down : FRAME.side).setOrigin(0.5, 1).setDepth(y).setFlipX(flip);
     };
-    npc('npc_merchant', 220, 108);
-    npc('npc_elder', 290, 122);
+    npc('npc_merchant', P.stall, 108);
+    npc('npc_elder', P.elder[0], P.elder[1] - 4);
     npc('npc_guard', 470, 116, 'side', false);
-    this.villager = npc('npc_villager', 160, 128);
-    this.tweens.add({ targets: this.villager, x: 250, duration: 5200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', onYoyo: () => this.villager!.setFlipX(true), onRepeat: () => this.villager!.setFlipX(false) });
+    this.villager = npc('npc_villager', P.walk[0], 128);
+    this.tweens.add({ targets: this.villager, x: P.walk[1], duration: 5200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', onYoyo: () => this.villager!.setFlipX(true), onRepeat: () => this.villager!.setFlipX(false) });
     this.villager.play('npc_villager_side');
     if (recall('villagerGone') === clock().day + 1) this.time.delayedCall(0, () => this.hideVillager());
     npc('npc_traveller', 694, 122, 'side', true);
@@ -172,16 +177,25 @@ export class HomelandScene extends RoomScene {
     this.things.push(this.horseThing);
 
     // ---- interactions ----
-    this.things.push({ x: 220, y: 116, r: 16, hintY: 80, use: () => this.merchant() });
-    this.things.push({ x: 244, y: 108, r: 9, hintY: 86, use: () => this.stealStall() });
-    this.things.push({ x: 290, y: 126, r: 14, hintY: 92, use: () => this.elder() });
+    this.things.push({ x: P.stall, y: 116, r: 16, hintY: 80, use: () => this.merchant() });
+    this.things.push({ x: P.stall + 24, y: 108, r: 9, hintY: 86, use: () => this.stealStall() });
+    this.things.push({ x: P.elder[0], y: P.elder[1], r: 14, hintY: P.elder[1] - 34, use: () => this.elder() });
+    if (LD) {
+      landFaces(this.house);
+      LD.npcs.forEach((n, i) => {
+        const sp = npc(n.sprite, n.at[0], n.at[1] - 4, n.flip ? 'side' : 'down', !!n.flip);
+        if (n.tint) sp.setTint(n.tint);
+        this.things.push(Object.assign({ x: n.at[0], y: n.at[1], r: 13, hintY: n.at[1] - 34, use: () => this.say(npcLine(this.house, i), n.name) }, { land: 'npc' }));
+      });
+      for (const e of LD.events) this.things.push(Object.assign({ x: e.at[0], y: e.at[1], r: 13, hintY: e.at[1] - 30, use: () => e.run(this.landCtx()) }, { land: 'event' }));
+    }
     this.things.push({ x: 470, y: 120, r: 14, hintY: 86, use: () => this.guard() });
     this.villagerThing = { x: 0, y: 0, r: 14, hintY: 0, use: () => this.villagerTalk() };
     this.things.push(this.villagerThing);
     this.things.push({ x: 694, y: 126, r: 16, hintY: 92, use: () => (this.visiting ? this.localEvent() : this.traveller()) });
     this.things.push({ x: 1140, y: 122, r: 18, hintY: 96, use: () => this.camp() });
     // Round 8: herb patches (one gather a day each) and two places to brew
-    const patches: [number, number, string, string[]][] = [[96, 144, 'village', ['redcap']], [700, 146, 'road', ['sunleaf', 'redcap']], [1000, 146, 'wild', ['nightshade', 'emberroot']]];
+    const patches: [number, number, string, string[]][] = [[P.patch[0], P.patch[1], 'village', ['redcap']], [700, 146, 'road', ['sunleaf', 'redcap']], [1000, 146, 'wild', ['nightshade', 'emberroot']]];
     for (const [x, y, id, herbs] of patches) {
       const g = this.add.graphics().setDepth(y - 1);
       const cols = herbs.map((h) => ({ redcap: 0xc83a2a, sunleaf: 0xe8d040, nightshade: 0x6a3a9a, emberroot: 0xe8702a } as Record<string, number>)[h]);
@@ -190,9 +204,10 @@ export class HomelandScene extends RoomScene {
       this.things.push({ x, y, r: 13, hintY: y - 22, use: () => this.gather(id, herbs) });
     }
     const still = this.add.graphics().setDepth(146);
-    still.fillStyle(0x3a2a22, 1).fillRect(140, 134, 14, 12).fillStyle(0x8a6a3a, 1).fillRect(141, 128, 12, 7).fillStyle(0x6a8a9a, 1).fillRect(144, 122, 6, 6).fillStyle(0xe8a040, 1).fillRect(143, 144, 8, 2);
-    light(this, 147, 140, 0.25, 0xffa040, 0.45, 0.3);
-    this.things.push({ x: 147, y: 146, r: 14, hintY: 112, use: () => this.brew('the herbalist’s still') });
+    const [sx, sy] = [P.still[0] - 147, P.still[1] - 146];
+    still.fillStyle(0x3a2a22, 1).fillRect(140 + sx, 134 + sy, 14, 12).fillStyle(0x8a6a3a, 1).fillRect(141 + sx, 128 + sy, 12, 7).fillStyle(0x6a8a9a, 1).fillRect(144 + sx, 122 + sy, 6, 6).fillStyle(0xe8a040, 1).fillRect(143 + sx, 144 + sy, 8, 2);
+    light(this, P.still[0], P.still[1] - 6, 0.25, 0xffa040, 0.45, 0.3);
+    this.things.push({ x: P.still[0], y: P.still[1], r: 14, hintY: 112, use: () => this.brew('the herbalist’s still') });
     this.add.image(1040, 148, 'hl_fire').setOrigin(0.5, 1).setDepth(148).setScale(0.8);
     this.things.push({ x: 1040, y: 148, r: 13, hintY: 124, use: () => this.brew('your campfire') });
     // Round 10 (X): the bandit camp sits in its own clearing past a barricade, closed until the village tells you about it
@@ -209,7 +224,7 @@ export class HomelandScene extends RoomScene {
     this.add.image(1216, 146, 'hl_tent').setOrigin(0.5, 1).setDepth(146).setScale(0.8).setTint(0x7a6a6a);
     this.add.image(1196, 148, 'hl_fire').setOrigin(0.5, 1).setDepth(148).setScale(0.7).setAlpha(0.8);
     this.things.push({ x: 1200, y: 146, r: 16, hintY: 118, use: () => this.chainCamp() });
-    this.things.push({ x: 268, y: 124, r: 12, hintY: 92, use: () => this.well() });
+    this.things.push({ x: P.well[0], y: P.well[1], r: 12, hintY: P.well[1] - 32, use: () => this.well() });
     this.things.push({ x: 596, y: 122, r: 14, hintY: 88, enabled: () => clock().season === 'Summer', use: () => this.herald() });
     this.things.push({ x: 486, y: 114, r: 12, hintY: 86, use: () => this.say([`A carved sign: "${this.F.village}." Below it, the sigil of ${h.name}.`, `West lies the village; east runs ${ROAD} into ${this.F.wild}. Somewhere beyond is ${this.F.capital}, seat of ${this.F.ruler}.`]) });
     // Round 10: keep a direct handle (the update loop used to move whatever was last in `things`, which after Round 9 was the road post)
@@ -298,6 +313,23 @@ export class HomelandScene extends RoomScene {
   }
 
   private get F(): Folk { return FOLK[this.house]; }
+
+  /** Round 11 (G5): what a land event may do. Standing always goes to the land's own house. */
+  private landCtx(): LandCtx {
+    return {
+      house: this.house,
+      say: (t, who) => this.say(t, who),
+      choose: (q, o, who) => this.ui.choose(q, o, who),
+      change: (d, why) => this.change(this.house, d, undefined, why),
+      kindle: (k) => this.kindle(k),
+      coin: (n) => { Coin.add(n); this.refreshHud(); },
+      spend: (n) => { const ok = Coin.spend(n); if (!ok) Sfx.deny(); this.refreshHud(); return ok; },
+      item: (id, n = 1) => addItem(id, n),
+      hours: (n) => passHours(n),
+      shake: () => { Sfx.thud(); this.cameras.main.shake(250, 0.004); },
+      companion: !!world().companion,
+    };
+  }
 
   // ---------- NPCs ----------
   /** Round 10 (A9): each foreign land's well, elder and villager are its own, with their own outcomes. */
@@ -420,7 +452,8 @@ export class HomelandScene extends RoomScene {
   private async villagerTalk() {
     if (this.visiting) {
       const R: Record<HouseId, string> = { baylor: '“The Warlord’s riders went east last night. Toward Sisaliss. Again.”', sisaliss: '“A Baylor bear was seen at the river ford. Bad omen. Very bad.”', walton: '“Three ships came in light this week. Somebody is hoarding grain.”', embera: '“The north wind smells of ash lately. Don’t tell the children.”', mithius: '“Someone opened a door in the Under-Vaults. Nobody will say who.”', chosen: '“The tide came in twice yesterday. The priests won’t talk about it.”' };
-      await this.say(R[this.house], this.F.villager); return;
+      const R2: Record<HouseId, string> = { baylor: '“If the sun gets you, drink from the cistern, not the oasis. The oasis belongs to the camels.”', sisaliss: '“Don’t step on the snakes. Don’t talk about the snakes. Don’t look at the snakes too long.”', walton: '“My cousin’s on the Merchant Prince’s payroll. Says the Prince counts his coins twice a day. Out loud.”', embera: '“Little Asa went out on the pond again. Somebody should tell her mother. Not me.”', mithius: '“Bram’s crows were on my roof all night. Somebody in this street is going to die. Or get a letter.”', chosen: '“Ilima says a new star moved. My husband says it was a gull. My husband is an idiot.”' };
+      await this.say(clock().day % 2 ? R2[this.house] : R[this.house], this.F.villager); return;
     }
     const n = bump('villagerTalks');
     const rumours = [
@@ -706,15 +739,16 @@ export class HomelandScene extends RoomScene {
     if (recall('banned') && w.fine > 0) { await this.say('I don\'t trade with thieves. Settle your fine with the guard first.', this.F.merchant); return; }
     const disc = (w.standing[this.house] >= 70 ? 0.9 : 1) * (perk('tongue_haggle') ? 0.9 : 1);
     for (;;) {
-      const c = await this.ui.choose(`“Fixed prices, fair goods.”${disc < 1 ? ` (${perk('tongue_haggle') ? 'Haggler' : 'Trusted'}: discount)` : ''}  You have ${w.coin} ${Coin.name}.`, ['Buy', 'Sell', 'Equip', 'Leave'], this.F.merchant);
+      const shop = this.visiting ? LANDS[this.house]?.shop : undefined;
+      const c = await this.ui.choose(`${shop?.hello ?? '“Fixed prices, fair goods.”'}${disc < 1 ? ` (${perk('tongue_haggle') ? 'Haggler' : 'Trusted'}: discount)` : ''}  You have ${w.coin} ${Coin.name}.`, ['Buy', 'Sell', 'Equip', 'Leave'], this.F.merchant);
       if (c === 3 || c < 0) return;
       if (c === 0) {
-        const stock = ITEMS.filter((i) => i.price > 0 && i.id !== 'shortsword');
+        const stock = shop ? shop.stock.map((id) => itemById(id)) : ITEMS.filter((i) => i.price > 0 && i.id !== 'shortsword');
         const shown = stock.slice(0, 6);
-        const k = await this.ui.choose('What will you buy?', [...shown.map((i) => `${i.name}  ${Math.ceil(i.price * disc)}`), 'Back'], this.F.merchant);
+        const k = await this.ui.choose('What will you buy?', [...shown.map((i) => `${i.name}  ${Math.ceil(i.price * disc * (shop?.mult ?? 1))}`), 'Back'], this.F.merchant);
         if (k < 0 || k >= shown.length) continue;
         const it = shown[k];
-        const cost = Math.ceil(it.price * disc);
+        const cost = Math.ceil(it.price * disc * (shop?.mult ?? 1));
         if (!Coin.spend(cost)) { Sfx.deny(); await this.say(`You need ${cost} ${Coin.name}.`, this.F.merchant); continue; }
         if (it.id === 'quiver') addItem('arrow', 10); else addItem(it.id);
         if (!Recorded.pick(['coin', 'coin2'], 0.5)) Sfx.confirm(); this.refreshHud();
