@@ -10,6 +10,7 @@ import { FOLK, GIRL, BANDITS } from '../../core/names';
 import { FRAME } from '../../art/characters';
 import { heroTexture } from '../../art/hero';
 import { BIOMES, makeHomeland } from '../../art/homeland';
+import { makeCapital } from '../../art/buildings';
 import { makeNpcs } from '../../art/npcs';
 import { sigilKey } from '../../art/sigils';
 import { ambient, dust, grade, light, parallax, soften } from '../../fx/hd2d';
@@ -71,22 +72,26 @@ export class CapitalScene extends RoomScene {
     // city wall along the back, with towers and banners
     const g = this.add.graphics().setDepth(-120);
     const wall = Phaser.Display.Color.HexStringToColor(b.wall).color, trim = Phaser.Display.Color.HexStringToColor(b.trim).color;
-    g.fillStyle(Phaser.Display.Color.IntegerToColor(wall).darken(18).color, 1).fillRect(0, 56, CW, 46);
-    for (let x = 0; x < CW; x += 8) g.fillRect(x, 52, 5, 4);
-    for (const x of [0, 160, 330, 500]) { g.fillStyle(Phaser.Display.Color.IntegerToColor(wall).darken(8).color, 1).fillRect(x, 34, 26, 68); g.fillStyle(trim, 1).fillRect(x - 2, 30, 30, 5); }
+    // Round 12: HD-2D stonework baked per biome (src/art/buildings.ts); same outlines as before
+    makeCapital(this, b, CW);
+    this.add.image(0, 48, 'cap_wall').setOrigin(0).setDepth(-124);
+    for (const x of [0, 160, 330, 500]) this.add.image(x - 3, 28, 'cap_tower').setOrigin(0).setDepth(-123);
+    this.add.image(634, -10, 'cap_keep').setOrigin(0).setDepth(-122);
+    void wall;
     // paving
     for (let i = 0; i < 160; i++) this.add.rectangle((i * 47) % CW, 104 + ((i * 29) % 46), 6, 1, trim, 0.18).setDepth(-150);
     // the keep at the east end
-    g.fillStyle(Phaser.Display.Color.IntegerToColor(wall).darken(4).color, 1).fillRect(640, 6, 250, 96);
-    g.fillStyle(trim, 1).fillRect(636, 2, 258, 6);
-    for (let x = 640; x < 890; x += 12) g.fillRect(x, -4, 7, 8);
-    g.fillStyle(0x1a1220, 1).fillRect(745, 56, 40, 46).fillCircle(765, 56, 20);
-    g.fillStyle(0xffc070, 0.25).fillRect(749, 60, 32, 42);
-    for (const x of [670, 860]) { g.fillStyle(0x2a2030, 1).fillRect(x, 30, 10, 18); g.fillStyle(0xffc060, 0.6).fillRect(x + 2, 32, 6, 14); }
     // Round 10 (XXI): banners hang from the towers, flank the gate and the keep door
     const banner = (x: number, y: number, w: number, h: number) => {
-      g.fillStyle(trim, 1).fillRect(x - w / 2 - 1, y - 1, w + 2, 2);
+      g.fillStyle(0x2a1a12, 1).fillRect(x - w / 2 - 2, y - 2, w + 4, 3);
+      g.fillStyle(trim, 1).fillRect(x - w / 2 - 1, y - 1, w + 2, 1);
+      g.fillStyle(0xe8c860, 1).fillRect(x - w / 2 - 3, y - 2, 1, 3).fillRect(x + w / 2 + 2, y - 2, 1, 3);
       this.add.rectangle(x, y, w, h, col).setOrigin(0.5, 0).setDepth(-110);
+      // Round 12: cloth folds, light on the left, shade on the right, a gold hem
+      this.add.rectangle(x - w / 2, y + 1, 1, h - 1, 0xffffff, 0.18).setOrigin(0, 0).setDepth(-110);
+      this.add.rectangle(x + w / 2 - 2, y + 1, 2, h - 1, 0x000000, 0.25).setOrigin(0, 0).setDepth(-110);
+      this.add.rectangle(x, y + 1, w, 2, 0x000000, 0.3).setOrigin(0.5, 0).setDepth(-110);
+      this.add.rectangle(x, y + h - 2, w, 1, 0xe8c860, 0.8).setOrigin(0.5, 0).setDepth(-110);
       this.add.triangle(x, y + h, -w / 2, 0, w / 2, 0, 0, 4, col).setOrigin(0.5, 0).setDepth(-110);
       this.add.image(x, y + h * 0.45, sigilKey(this.house)).setDisplaySize(w * 0.7, w * 0.85).setDepth(-109);
     };
@@ -94,7 +99,6 @@ export class CapitalScene extends RoomScene {
     banner(62, 66, 10, 20); banner(108, 66, 10, 20);
     banner(725, 52, 12, 28); banner(805, 52, 12, 28);
     // the gate (west)
-    g.fillStyle(0x1a1220, 1).fillRect(70, 62, 30, 40).fillCircle(85, 62, 15);
     // market: houses, stalls, fountain, lanterns
     for (const [x, v] of [[150, 0], [230, 1], [420, 0], [560, 1]] as const) { this.add.image(x, 102, `hl_cottage${v}`).setOrigin(0.5, 1).setDepth(102); this.wall(x - 24, 92, 48, 10); light(this, x - 14, 82, 0.18, 0xffc060, 0.5, 0.1); }
     (['blacksmith', 'inn', 'temple', 'guard'] as BuildingType[]).forEach((t, i) => hangSign(this, [150, 230, 420, 560][i] - 4, 70, t));

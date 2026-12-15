@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { paint, rng, shade, type Painter } from './pixel';
 import type { HouseId } from '../core/houses';
+import { makeBuildings } from './buildings';
 
 /**
  * Biome palettes for the first homeland. The biome of each house comes from the design
@@ -80,31 +81,8 @@ export function makeHomeland(scene: Phaser.Scene, b: Biome) {
       if (r() < 0.08) p.px(x, yc - hw + Math.floor(r() * hw * 2), shade(b.road, -0.2));
     }
   });
-  // cottage
-  for (let v = 0; v < 2; v++) paint(scene, `hl_cottage${v}`, 60, 60, (p) => {
-    const wall = v ? shade(b.wall, -0.08) : b.wall;
-    const top = b.roofStyle === 'flat' ? 22 : 26;
-    p.rect(6, top, 48, 60 - top, OUT);
-    p.rect(7, top + 1, 46, 58 - top, wall);
-    p.rect(7, 58, 46, 1, shade(wall, -0.3));
-    for (let y = top + 4; y < 58; y += 6) p.rect(7, y, 46, 1, shade(wall, -0.06));
-    // door and windows with warm light
-    p.rect(26, 42, 10, 17, OUT); p.rect(27, 43, 8, 16, shade(b.trim, 0.1)); p.px(33, 51, '#e8c860');
-    for (const wx of [12, 42]) { p.rect(wx, 36, 8, 8, OUT); p.rect(wx + 1, 37, 6, 6, '#f8d070'); p.rect(wx + 1, 37, 6, 1, '#fff0b0'); p.rect(wx + 3, 37, 1, 6, OUT); }
-    const R = b.roof, RD = shade(R, -0.25);
-    if (b.roofStyle === 'flat') { p.rect(3, 16, 54, 7, OUT); p.rect(4, 17, 52, 5, R); p.rect(4, 17, 52, 1, shade(R, 0.2)); for (let x = 8; x < 54; x += 9) p.rect(x, 22, 2, 3, b.trim); }
-    else if (b.roofStyle === 'spire') { for (let y = 0; y < 28; y++) { const hw = 4 + y * 0.95; p.rect(30 - hw - 1, y, hw * 2 + 2, 1, OUT); p.rect(30 - hw, y, hw * 2, 1, y % 5 === 0 ? RD : R); } p.rect(29, 0, 2, 4, '#c8c0d0'); }
-    else {
-      for (let y = 0; y < 16; y++) {
-        const hw = 10 + y * 1.4 + (b.roofStyle === 'curved' && y > 12 ? (y - 12) * 2 : 0);
-        p.rect(30 - hw - 1, 10 + y, hw * 2 + 2, 1, OUT);
-        p.rect(30 - hw, 10 + y, hw * 2, 1, b.roofStyle === 'tile' && y % 3 === 0 ? RD : b.roofStyle === 'thatch' && (y + (y % 2)) % 4 === 0 ? shade(R, -0.15) : R);
-      }
-      if (b.roofStyle === 'snow') for (let x = 9; x < 52; x++) p.rect(x, 25, 1, 1 + ((x * 7) % 3), '#ffffff');
-      if (b.roofStyle === 'curved') { p.rect(2, 24, 4, 2, RD); p.rect(54, 24, 4, 2, RD); }
-      p.rect(40, 6, 5, 10, OUT); p.rect(41, 7, 3, 9, shade(wall, -0.2));
-    }
-  });
+  // Round 12: HD-2D cottages and stalls, baked once per biome (src/art/buildings.ts)
+  makeBuildings(scene, b);
   // tree
   paint(scene, 'hl_tree', 32, 50, (p) => {
     const L = b.leaf, LD = shade(L, -0.25), LL = shade(L, 0.2), T = b.trunk;
@@ -129,14 +107,6 @@ export function makeHomeland(scene: Phaser.Scene, b: Biome) {
   });
   paint(scene, 'hl_tuft', 12, 10, (p) => { for (let i = 0; i < 6; i++) p.line(2 + i * 1.6, 10, 1 + i * 2, b.id === 'sisaliss' ? 0 : 5, i % 2 ? b.tuft : shade(b.tuft, -0.2)); });
   paint(scene, 'hl_rock', 20, 12, (p) => { p.circle(10, 8, 6, OUT); p.circle(10, 8, 5, shade(b.ground, -0.35)); p.rect(6, 4, 6, 2, shade(b.ground, -0.15)); if (b.snow) p.rect(6, 3, 8, 2, '#ffffff'); });
-  paint(scene, 'hl_stall', 44, 40, (p) => {
-    p.rect(3, 6, 2, 34, OUT); p.rect(39, 6, 2, 34, OUT);
-    for (let x = 0; x < 44; x++) p.rect(x, 2, 1, 9, Math.floor(x / 5) % 2 ? '#e8e0d0' : b.trim);
-    p.rect(0, 10, 44, 1, OUT);
-    p.rect(2, 26, 40, 14, OUT); p.rect(3, 27, 38, 12, '#7a5a38'); p.rect(3, 27, 38, 2, '#9a7a50');
-    const goods = ['#c84a3a', '#e8c860', '#6aa84a', '#8a6a4a', '#5a7ac8'];
-    for (let i = 0; i < 7; i++) p.rect(5 + i * 5, 23, 4, 4, goods[i % 5]);
-  });
   paint(scene, 'hl_well', 22, 26, (p) => { p.rect(2, 4, 2, 14, OUT); p.rect(18, 4, 2, 14, OUT); p.rect(0, 2, 22, 3, b.trim); p.rect(1, 14, 20, 12, OUT); p.rect(2, 15, 18, 10, shade(b.wall, -0.25)); for (let x = 2; x < 20; x += 4) p.rect(x, 15, 1, 10, shade(b.wall, -0.4)); });
   paint(scene, 'hl_lantern', 8, 34, (p) => { p.rect(3, 6, 2, 28, OUT); p.rect(1, 0, 6, 7, OUT); p.rect(2, 1, 4, 5, '#ffd870'); });
   paint(scene, 'hl_cart', 40, 22, (p) => { p.rect(2, 4, 34, 10, OUT); p.rect(3, 5, 32, 8, '#8a6a42'); p.rect(3, 5, 32, 1, '#a8885a'); p.circle(10, 16, 5, OUT); p.circle(10, 16, 3, '#6a4a2a'); p.circle(30, 16, 5, OUT); p.circle(30, 16, 3, '#6a4a2a'); p.rect(36, 8, 4, 2, OUT); p.rect(6, 1, 10, 4, '#c8a060'); p.rect(18, 2, 8, 3, '#7a9a4a'); });
