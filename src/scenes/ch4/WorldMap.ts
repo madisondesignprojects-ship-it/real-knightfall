@@ -31,6 +31,7 @@ export class WorldMapScene extends Phaser.Scene {
 
   create() {
     Music.area('map');
+    Controls.clear();
     UIScene.get(this).reset();
     UIScene.get(this).clearObjective();
     this.places = HOUSES.flatMap((h) => [{ house: h.id, kind: 'land' as const }, { house: h.id, kind: 'cap' as const }]);
@@ -47,7 +48,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.tweens.add({ targets: this.token, y: ty - 18, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.add.text(GAME_W / 2, 18, `The Realm of Aldmoor`, { fontFamily: FONT_TITLE, fontSize: '32px', color: '#3a2418' }).setOrigin(0.5, 0);
     this.info = this.add.text(GAME_W / 2, GAME_H - 34, '', { fontFamily: FONT_UI, fontSize: '19px', color: COLORS.paper, backgroundColor: '#15121fdd', padding: { x: 12, y: 6 }, align: 'center' }).setOrigin(0.5).setDepth(30);
-    this.add.text(GAME_W / 2, 60, Controls.isTouch ? 'tap a place to travel' : '← → ↑ ↓ choose   Enter travel   Esc stay', { fontFamily: FONT_UI, fontSize: '15px', color: '#5a4030' }).setOrigin(0.5, 0);
+    this.add.text(GAME_W / 2, 60, Controls.isTouch ? 'tap a place to travel' : '← → ↑ ↓ choose   Enter travel   Esc or M stay', { fontFamily: FONT_UI, fontSize: '15px', color: '#5a4030' }).setOrigin(0.5, 0);
     this.cameras.main.fadeIn(600, 0, 0, 0);
     this.refresh();
   }
@@ -181,7 +182,7 @@ export class WorldMapScene extends Phaser.Scene {
 
   update() {
     if (this.busy) return;
-    if (Controls.cancel()) { this.leave(here(this.from)); return; }
+    if (Controls.cancel() || Controls.key('KeyM')) { this.leave(here(this.from)); return; }
     const n = Controls.nav();
     if (n) {
       const [x0, y0] = placeXY(this.places[this.sel]);

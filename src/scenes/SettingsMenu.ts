@@ -4,6 +4,7 @@ import { Sfx } from '../core/audio';
 import { COLORS, FONT_TITLE, FONT_UI, GAME_H, GAME_W } from '../core/constants';
 import { Settings, type SettingsData } from '../core/settings';
 import { toggleFullscreen } from '../core/display';
+import { shakeLabel } from '../fx/shake';
 
 type Row = { label: string; key?: keyof SettingsData; act?: () => void; value?: () => string };
 
@@ -21,7 +22,7 @@ export class SettingsScene extends Phaser.Scene {
   create() {
     this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000000, 0.7).setOrigin(0).setInteractive();
     const g = this.add.graphics();
-    const X = GAME_W / 2 - 250, Y = 90, W = 500, H = 380;
+    const X = GAME_W / 2 - 250, Y = 70, W = 500, H = 420;
     g.fillGradientStyle(0x231c30, 0x231c30, 0x15111d, 0x15111d, 0.98).fillRoundedRect(X, Y, W, H, 14);
     g.lineStyle(3, COLORS.gold, 1).strokeRoundedRect(X, Y, W, H, 14);
     g.lineStyle(1, COLORS.gold, 0.35).strokeRoundedRect(X + 6, Y + 6, W - 12, H - 12, 10);
@@ -31,16 +32,17 @@ export class SettingsScene extends Phaser.Scene {
       { label: 'Music', key: 'music' },
       { label: 'Sound effects', key: 'sfx' },
       { label: 'Fullscreen', act: () => { toggleFullscreen(this.game); this.time.delayedCall(250, () => this.refresh()); }, value: () => (this.scale.isFullscreen ? 'On' : 'Off') },
+      { label: 'Screen shake', act: () => { const v = Settings.get().shake ?? 1; Settings.set('shake', v >= 1 ? 0 : v > 0 ? 1 : 0.5); }, value: () => shakeLabel() },
       { label: 'Back', act: () => this.close() },
     ];
     this.bars = this.add.graphics();
-    this.texts = this.rows.map((r, i) => this.add.text(X + 40, Y + 96 + i * 52, '', { fontFamily: FONT_UI, fontSize: '24px', color: COLORS.paper })
+    this.texts = this.rows.map((r, i) => this.add.text(X + 40, Y + 92 + i * 48, '', { fontFamily: FONT_UI, fontSize: '24px', color: COLORS.paper })
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => { this.idx = i; if (r.act) r.act(); this.refresh(); }));
     // click on a bar to set it
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       this.rows.forEach((r, i) => {
-        const y = Y + 96 + i * 52 + 14;
+        const y = Y + 92 + i * 48 + 14;
         if (r.key && p.worldX >= X + 260 && p.worldX <= X + 460 && Math.abs(p.worldY - y) < 16) { this.idx = i; Settings.set(r.key, (p.worldX - (X + 260)) / 200); Sfx.select(); this.refresh(); }
       });
     });
@@ -50,14 +52,14 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   private refresh() {
-    const X = GAME_W / 2 - 250, Y = 90;
+    const X = GAME_W / 2 - 250, Y = 70;
     this.bars.clear();
     this.rows.forEach((r, i) => {
       const sel = i === this.idx;
       const val = r.key ? `` : r.value ? `   ${r.value()}` : '';
       this.texts[i].setText(`${sel ? '▶ ' : '  '}${r.label}${val}`).setColor(sel ? COLORS.goldText : COLORS.paper);
       if (r.key) {
-        const v = Settings.get()[r.key], y = Y + 96 + i * 52 + 14;
+        const v = Settings.get()[r.key], y = Y + 92 + i * 48 + 14;
         this.bars.fillStyle(0x0e0b14, 1).fillRoundedRect(X + 260, y - 6, 200, 12, 6);
         this.bars.fillStyle(sel ? 0xe8c060 : 0xa89070, 1).fillRoundedRect(X + 260, y - 6, Math.max(12, 200 * v), 12, 6);
         this.bars.fillStyle(0xfff4d8, 1).fillCircle(X + 260 + 200 * v, y, sel ? 9 : 7);

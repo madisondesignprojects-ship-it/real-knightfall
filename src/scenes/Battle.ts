@@ -1,3 +1,4 @@
+import { shake } from '../fx/shake';
 import { changeTrust } from '../systems/crime';
 import { currentCapital } from '../systems/travel';
 import Phaser from 'phaser';
@@ -19,6 +20,7 @@ import { UIScene } from '../systems/ui';
 import { gainXp, useStat } from '../systems/progress';
 import { Coin, addItem, bump, deed, itemById, recall, remember, world } from '../systems/world';
 import { clock, skyTint, SEASON_TINT } from '../systems/time';
+import { GIRL } from '../core/names';
 import { alive, bandits, girlUnit, heroUnit, hurt, skillOf, strike, type Hit, type Unit } from '../systems/battle';
 
 type Kind = 'field' | 'road' | 'ordeal';
@@ -52,6 +54,7 @@ export class BattleScene extends Phaser.Scene {
   /** The camera at rest (the render scale sets its zoom, so cinematic moves are relative to it). */
   private rest() { const c = this.cameras.main; if (!this.camBase) this.camBase = { z: c.zoom, x: c.midPoint.x, y: c.midPoint.y }; return this.camBase; }
   private skip = false;
+  private tapped = false;
 
   constructor() {
     super('Battle');
@@ -66,6 +69,7 @@ export class BattleScene extends Phaser.Scene {
     this.spr.clear();
     this.bars.clear();
     this.pending = null;
+    this.unread = false; this.more = undefined; this.skip = false; this.tapped = false;
     const h = world().horse;
     this.mounted = this.kind === 'road' && !!h?.owned && !!h?.riding;
     this.chargeCd = 0;
@@ -162,9 +166,10 @@ export class BattleScene extends Phaser.Scene {
       }
       void i;
     });
-    this.log = this.add.text(GAME_W / 2, 30, '', { fontFamily: FONT_UI, fontSize: '20px', color: COLORS.paper, backgroundColor: '#15121fcc', padding: { x: 12, y: 6 }, align: 'center', wordWrap: { width: 760 } }).setOrigin(0.5, 0);
+    this.log = this.add.text(GAME_W / 2, 30, '', { fontFamily: FONT_UI, fontSize: '20px', color: COLORS.paper, backgroundColor: '#15121fcc', padding: { left: 14, right: 26, top: 6, bottom: 6 }, align: 'center', wordWrap: { width: 760 } }).setOrigin(0.5, 0);
     this.turnTxt = this.add.text(GAME_W - 24, 406, '', { fontFamily: FONT_UI, fontSize: '13px', color: '#8a8098' }).setOrigin(1, 0);
     this.cursor = this.add.text(0, 0, '▼', { fontFamily: FONT_UI, fontSize: '22px', color: COLORS.goldText, stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setVisible(false);
+    this.input.on('pointerdown', () => { this.tapped = true; });
     this.refresh();
     grade(this, b.mood === 'evening' ? 'evening' : b.mood, { tilt: 0.25, bloom: 0.35 });
     this.cameras.main.fadeIn(700, 0, 0, 0);
@@ -289,12 +294,20 @@ export class BattleScene extends Phaser.Scene {
         if (pick < 0 || pick >= items.length) continue;
         const it = itemById(items[pick][0]);
         if (it.thrown) {
-          const t = it.id === 'poison' ? await this.target(this.foes()) : null;
-          if (it.id === 'poison' && !t) continue;
+          // Round 13: thrown items share one path (poison, venom and scrolls hit one foe; fire hits them all)
+          const one = it.hits === 'one';
+          const t = one ? await this.target(this.foes()) : null;
+          if (one && !t) continue;
           addItem(it.id, -1);
-          { const us = this.spr.get(u); await itemFx(this, it.id, (t ? [t] : this.foes()).map((f) => { const fs = this.spr.get(f)!; return { x: fs.x, y: fs.y - 80 }; }), us ? { x: us.x + 20, y: us.y - 100 } : undefined); }
-          if (t) { t.st.bleed = 4; t.st.weak = 2; this.pop(t, 'poisoned', '#9af07a'); await this.say(`${u.name} throws a Poison Vial. ${t.name} bleeds and weakens.`, 900); }
-          else { for (const f of this.foes()) { hurt(f, 9); this.pop(f, '9', '#ff9a4a'); } this.cameras.main.shake(200, 0.008); await this.say(`${u.name} hurls a Fire Flask! Flames wash over every foe.`, 900); }
+          const fx = it.dmg && !one ? 'fireflask' : 'poison';
+          { const us = this.spr.get(u); await itemFx(this, fx, (t ? [t] : this.foes()).map((f) => { const fs = this.spr.get(f)!; return { x: fs.x, y: fs.y - 80 }; }), us ? { x: us.x + 20, y: us.y - 100 } : undefined); }
+          for (const f of t ? [t] : this.foes()) {
+            if (it.dmg) { hurt(f, it.dmg); this.pop(f, String(it.dmg), '#ff9a4a'); }
+            if (it.bleed) f.st.bleed = it.bleed;
+            if (it.weak) f.st.weak = it.weak;
+            if (!it.dmg) this.pop(f, it.id === 'venom' ? 'envenomed' : 'poisoned', '#9af07a');
+          }
+          await this.say(t ? `${u.name} uses ${it.name} on ${t.name}.${it.bleed ? ` ${t.name} bleeds and weakens.` : ''}` : `${u.name} hurls ${it.name}! Flames wash over every foe.`, 900);
           return this.afterHits();
         }
         addItem(it.id, -1);
@@ -304,10 +317,13 @@ export class BattleScene extends Phaser.Scene {
         if (it.id === 'ox') { u.st.rally = 3; if (perk('br_berserk')) heal += 12; }
         u.hp = Math.min(u.maxHp, u.hp + heal);
         if (it.id === 'bandage') u.st.bleed = 0;
+        if (it.cure) { u.st.bleed = 0; u.st.weak = 0; }
+        if (it.guard) u.st.guard = true;
+        if (it.rally) u.st.rally = Math.max(u.st.rally, it.rally);
         if (perk('caul_master') && ['draught', 'ox'].includes(it.id)) { u.st.bleed = 0; u.st.weak = 0; u.st.guard = true; }
-        { const us = this.spr.get(u)!; await itemFx(this, it.id, [{ x: us.x, y: us.y - 80 }]); }
+        { const us = this.spr.get(u)!; await itemFx(this, ['ox', 'draught', 'bandage'].includes(it.id) ? it.id : it.id === 'ale' ? 'ox' : 'tonic', [{ x: us.x, y: us.y - 80 }]); }
         if (heal) this.pop(u, `+${heal}`, '#8af08a');
-        await this.say(`${u.name} uses a ${it.name}.${it.id === 'ox' ? ' Rallied for 3 turns!' : ''}`, 800);
+        await this.say(`${u.name} uses ${/^[AEIOU]/.test(it.name) ? 'an' : 'a'} ${it.name}.${it.id === 'ox' ? ' Rallied for 3 turns!' : it.rally ? ` Braver for ${it.rally} turns!` : it.guard ? ' A ward shimmers up.' : ''}`, 800);
         this.refresh();
         return;
       }
@@ -358,9 +374,9 @@ export class BattleScene extends Phaser.Scene {
   private report(a: Unit, h: Hit, verb: string) {
     this.lastHits.push(h);
     const s = this.spr.get(h.target)!;
-    if (h.miss) { this.pop(h.target, 'miss', '#c8c8d8'); this.log.setText(`${a.name} ${/^[A-Z]/.test(verb) ? `uses ${verb} on` : verb} ${h.target.name}, but misses.`); Sfx.whoosh(); return; }
+    if (h.miss) { this.pop(h.target, 'miss', '#c8c8d8'); this.logLine(`${a.name} ${/^[A-Z]/.test(verb) ? `uses ${verb} on` : verb} ${h.target.name}, but misses.`); Sfx.whoosh(); return; }
     if (!Recorded.pick(['hit', 'hit2'], 0.6)) Sfx.thud();
-    this.cameras.main.shake(h.crit ? 220 : 130, h.crit ? 0.014 : 0.006);
+    shake(this, h.crit ? 220 : 130, h.crit ? 0.014 : 0.006);
     if (h.crit) this.cameras.main.flash(90, 255, 240, 200, false);
     // Round 10 (XIV): punch-in on every hit, slow-motion on crits, a coloured burst
     { // screen-space battle camera: punch the target sprite instead of zooming the view
@@ -380,12 +396,20 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.add({ targets: [s, ...(h.target.id === 'hero' && this.steed ? [this.steed] : [])], x: `+=${dir * (h.crit ? 26 : 14)}`, duration: 90, yoyo: true, ease: 'Quad.out' });
     this.pop(h.target, `${h.dmg}${h.crit ? '!' : ''}`, h.crit ? '#ffe070' : '#ffffff');
     const act = /^[A-Z]/.test(verb) ? `uses ${verb} on` : verb;
-    this.log.setText(`${a.name} ${act} ${h.target.name} for ${h.dmg}${h.crit ? ' (critical!)' : ''}.`);
+    this.logLine(`${a.name} ${act} ${h.target.name} for ${h.dmg}${h.crit ? ' (critical!)' : ''}.`);
     this.refresh();
   }
 
+  /** Round 13: a hit report stays on screen; a second report in the same action is added below it. */
+  private logLine(t: string) {
+    if (this.unread) { const lines = this.log.text.split('\n').slice(-2); this.log.setText([...lines, t].join('\n')); }
+    else this.log.setText(t);
+    this.unread = true;
+  }
+
   private async afterHits() {
-    await this.wait(650);
+    await this.wait(300);
+    if (this.unread) await this.ack();
     for (const h of this.lastHits) if (!alive(h.target) && this.spr.get(h.target)?.alpha === 1) await this.fall(h.target);
     this.lastHits = [];
     this.refresh();
@@ -400,7 +424,7 @@ export class BattleScene extends Phaser.Scene {
     // stagger, topple and thud into the dust
     await new Promise<void>((r) => this.tweens.add({ targets: s, x: s.x + (u.side === 'foe' ? 10 : -10), duration: 160, yoyo: true, repeat: 1, onComplete: () => r() }));
     await new Promise<void>((r) => this.tweens.add({ targets: s, angle: u.side === 'foe' ? 88 : -88, y: s.y + 8, duration: 420, ease: 'Bounce.out', onComplete: () => r() }));
-    this.cameras.main.shake(160, 0.008);
+    shake(this, 160, 0.008);
     this.dustPuff(s.x, s.y, 22);
     this.tweens.add({ targets: s, alpha: 0.35, duration: 600 });
     s.setTint(0x806878);
@@ -450,21 +474,42 @@ export class BattleScene extends Phaser.Scene {
       for (let i = 0; i < 14; i++) vg.lineStyle(26, 0x000000, 0.07).strokeRect(i * 13, i * 13, GAME_W - i * 26, GAME_H - i * 26);
       this.tweens.add({ targets: vg, alpha: 1, duration: 1200 });
       this.add.particles(820, 380, 'mote', { x: { min: -60, max: 60 }, y: { min: -80, max: 20 }, lifespan: 2600, speedY: { min: -12, max: -4 }, scale: { min: 1, max: 2 }, alpha: { start: 0.7, end: 0 }, tint: 0xffe0a0, frequency: 120 });
-      await this.say('The girl is tied to the cart wheel. She is small, and shaking, and trying very hard not to cry.', 2400);
-      await this.say('She flinches when she sees your blade.', 1600);
-      const c = await this.menu(['Kneel and lay your blade down', '“It’s all right. They’re gone.”', 'Cut the ropes quickly'], false);
-      if (c === 0) { changeTrust(6); await this.say('You kneel in the dirt and set the blade aside. Slowly, her shoulders come down from her ears.', 2400); }
-      else if (c === 1) { changeTrust(3); await this.say('“Gone?” she whispers. She looks past you at the bodies, then back at you. “…Gone.”', 2400); }
-      else await this.say('You cut fast. She shrinks back against the wheel, then realises she is free.', 2200);
+      // Round 13: the rescue plays in the dialogue box, so Elowen's face is there from her very first word
+      const ui = UIScene.get(this);
+      const KID = 'Little Girl', E = GIRL.name;
+      await ui.say(['The girl is tied to the cart wheel. She is small, and shaking, and trying very hard not to cry.', 'She flinches when she sees your blade.']);
+      await ui.say('“P-please don’t… I don’t have anything. I’m only small.”', KID);
+      const c = await ui.choose('What do you do?', ['Kneel and lay your blade down', '“It’s all right. They’re gone.”', 'Cut the ropes quickly']);
+      if (c === 0) { changeTrust(6); await ui.say('You kneel in the dirt and set the blade aside. Slowly, her shoulders come down from her ears.'); await ui.say('“…You put it down. Bandits never put it down.”', KID); }
+      else if (c === 1) { changeTrust(3); await ui.say('“Gone?” She looks past you at the bodies, then back at you. “…Gone. Good. They smelled like old cheese.”', KID); }
+      else { await ui.say('You cut fast. She shrinks back against the wheel, then realises she is free.'); await ui.say('“Oh. You’re cutting the ropes. Not… me. Good.”', KID); }
       Sfx.page();
-      await this.say('You cut her bonds. She looks up at the sigil you wear: it is her house too.', 2200);
-      await this.say('For a long moment she says nothing. Then she grabs your sleeve and holds on as if the ground might fall away.', 2600);
-      const d = await this.menu(['Hold her until the shaking stops', '“We need to move. More may come.”'], false);
-      if (d === 0) { changeTrust(4); await this.say('You hold her. Somewhere a bird starts singing again, as if it had been waiting.', 2600); }
-      else await this.say('She nods, wipes her face on her cloak, and gets up. Brave. Too brave for her age.', 2400);
+      await ui.say(['You cut her bonds. She looks up at the sigil you wear: it is her house too.', 'For a long moment she says nothing. Then she tugs your sleeve, very lightly, as if checking you are real.']);
+      const d = await ui.choose('She is still trembling.', ['Take her hand. “You’re safe now.”', '“Are you alright? Are you hurt?”', '“We need to move. More may come.”']);
+      if (d === 0) { changeTrust(4); await ui.say('You offer your hand. After a moment she takes it, small fingers cold as river stones. Somewhere a bird starts singing again.'); await ui.say('“Your hand is very sweaty for a hero.”', KID); }
+      else if (d === 1) { changeTrust(3); await ui.say('“My wrists hurt. And my pride. Mostly my wrists.” She sniffs, and stands up on her own.', KID); }
+      else await ui.say('She nods, wipes her face on her cloak, and gets up. Brave. Too brave for her age.');
       this.tweens.add({ targets: vg, alpha: 0, duration: 900 });
       g.setFrame(FRAME.side).setFlipX(true);
-      await this.say('“I’m Elowen. Will you take me home?”', 2000);
+      // Round 13 (Jacob): a real choice to take her home, and a scolding fit for a knave if you refuse
+      await ui.say('“I’m Elowen.” She lifts her chin. “Will you take me home?”', E);
+      const insults = [
+        ['“NO?” Elowen stares at you as if you have grown a second, uglier head.', '“Thou art a knave most foul, a festering boil upon the arse of the realm, a codpiece stuffed with turnips! Mine own goat hath more honour, and he eateth his own beard!”', '“…Mum taught me that one. Ask me again. Properly this time.”'],
+        ['She folds her arms. “Thou lily-livered, onion-eyed scullion. Thou wouldst leave a child in a field? Even the crows are judging thee.”', 'A crow on the cart caws, pointedly.', '“I shall ask once more, and thou shalt say yes.”'],
+      ];
+      let asks = 0;
+      for (;;) {
+        const yes = await ui.choose(asks ? '“Will you take me home? Last chance to be a hero.”' : '“Will you take me home?”', ['Yes', 'No'], E);
+        if (yes !== 1) {
+          changeTrust(asks ? 0 : 3);
+          await ui.say(asks ? '“Finally. Your sense took the long road, but it got here.”' : '“Really? …Thank you. I knew the sigil meant something.”', E);
+          break;
+        }
+        changeTrust(-2);
+        if (asks >= insults.length) { await ui.say(['Elowen picks up her bundle and stands at your heel anyway.', '“I’m coming with you regardless, thou great walking disappointment. Someone has to keep thee alive.”'], E); break; }
+        await ui.say(insults[asks], E);
+        asks++;
+      }
       await this.say('Elowen has joined you as a support companion.', 1600);
       world().companion = true;
       Save.checkpoint('ch3_homeland');
@@ -649,7 +694,7 @@ export class BattleScene extends Phaser.Scene {
         this.dustPuff(st.x - 30, st.y, 3);
       } }) : null;
       return new Promise<void>((r) => this.tweens.add({ targets: [s, st], x: `-=${charge ? 24 : 10}`, duration: charge ? 200 : 120, ease: 'Quad.out', onComplete: () => {
-        this.tweens.add({ targets: [s, st], x: `+=${dx + (charge ? 24 : 10)}`, duration: charge ? 240 : 200, yoyo: true, ease: 'Quad.easeIn', onYoyo: () => { if (charge) this.cameras.main.shake(200, 0.01); r(); }, onComplete: () => { st.setFrame(coat * 2); trail?.remove(); } });
+        this.tweens.add({ targets: [s, st], x: `+=${dx + (charge ? 24 : 10)}`, duration: charge ? 240 : 200, yoyo: true, ease: 'Quad.easeIn', onYoyo: () => { if (charge) shake(this, 200, 0.01); r(); }, onComplete: () => { st.setFrame(coat * 2); trail?.remove(); } });
       } }));
     }
     if (!Recorded.pick(['swing', 'swing2', 'swing3'], 0.5)) Sfx.whoosh();
@@ -664,13 +709,37 @@ export class BattleScene extends Phaser.Scene {
     } }));
   }
 
-  private say(text: string, hold = 1100) {
+  /**
+   * Round 13: battle text waits for you. Every message stays until you press Enter / E / Space or tap
+   * (Jacob: "the word prompts go too fast still"). A hold of 0 is a prompt above a menu and doesn't wait.
+   */
+  private unread = false;
+  private more?: Phaser.GameObjects.Text;
+  private async say(text: string, hold = 1100) {
+    if (this.unread) await this.ack();
     this.log.setText(text);
-    if (!hold) return this.wait(0);
-    // Round 10 (V): messages stay up longer; Enter or a click moves on
+    if (!hold) return;
+    this.unread = true;
+    await this.ack();
+  }
+
+  /** Wait for a press on whatever the log shows now (a hit report, a status line). */
+  private ack() {
+    this.unread = false;
     this.skip = false;
-    const until = this.time.now + Math.max(1500, hold * 1.9);
-    return new Promise<void>((r) => { const ev = this.time.addEvent({ delay: 50, loop: true, callback: () => { if (this.skip || this.time.now >= until) { ev.remove(); this.skip = false; r(); } } }); });
+    Controls.action();
+    const t0 = this.time.now;
+    this.more ??= this.add.text(0, 0, '▼', { fontFamily: FONT_UI, fontSize: '13px', color: COLORS.goldText, stroke: '#000', strokeThickness: 3 }).setOrigin(1, 1).setDepth(60);
+    const m = this.more;
+    return new Promise<void>((r) => {
+      const ev = this.time.addEvent({ delay: 40, loop: true, callback: () => {
+        const b = this.log.getBounds();
+        m.setVisible(this.time.now - t0 > 250).setPosition(b.right - 7, b.bottom - 4 + Math.sin(this.time.now / 160) * 2);
+        // a short grace period so a held key from the menu doesn't skip a line unread
+        if (this.skip && this.time.now - t0 < 250) this.skip = false;
+        if (this.skip) { ev.remove(); this.skip = false; m.setVisible(false); r(); }
+      } });
+    });
   }
 
   private wait(ms: number) { return new Promise<void>((r) => this.time.delayedCall(ms, r)); }
@@ -719,9 +788,12 @@ export class BattleScene extends Phaser.Scene {
   }
 
   update(t: number) {
+    // the dialogue box (the rescue scene) owns the keys while it is open
+    if (UIScene.get(this).talking) { this.tapped = false; return; }
     if (this.cursor?.visible) this.cursor.setPosition(this.curBase.x, this.curBase.y + Math.sin(t / 150) * 3);
     const p = this.pending;
-    if (!p) { if (Controls.action()) this.skip = true; return; }
+    if (!p) { if (Controls.action() || this.tapped) this.skip = true; this.tapped = false; return; }
+    this.tapped = false;
     const n = Controls.nav();
     const len = p.kind === 'menu' ? p.n : p.list.length;
     if (n) {

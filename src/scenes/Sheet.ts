@@ -1,3 +1,4 @@
+import { shake } from '../fx/shake';
 import { CONS, SKY_C, STARS, conCenter, houseCon, lightStar, sky, skill, starById, starCost, starState, whyLocked, type SkyStar } from '../systems/sky';
 import Phaser from 'phaser';
 import { Controls } from '../core/controls';
@@ -270,7 +271,7 @@ export class SheetScene extends Phaser.Scene {
     } else if (id === 'arms') {
       const w = WEAPONS[this.sel];
       const block = weaponBlock(w);
-      if (block) { Sfx.deny(); this.msg = block; this.msgColor = '#e8a08a'; this.cameras.main.shake(120, 0.003); }
+      if (block) { Sfx.deny(); this.msg = block; this.msgColor = '#e8a08a'; shake(this, 120, 0.003); }
       else { Sfx.confirm(); p.equipped = w.id; Save.write(); this.msg = `You take up the ${w.name}.`; this.msgColor = COLORS.goldText; }
     } else {
       const s = STARS[this.sel];

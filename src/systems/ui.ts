@@ -161,7 +161,7 @@ export class UIScene extends Phaser.Scene {
   update(_t: number, dt: number) {
     this.menuBtn?.setVisible(!!this.pausable());
     // Round 11: full-screen menus own the top-right corner (their tabs sat under the button)
-    const overlay = ['Sheet', 'Codex', 'Bag', 'Settings'].some((k) => this.scene.isActive(k));
+    const overlay = ['Sheet', 'Codex', 'Bag', 'Settings', 'Shop'].some((k) => this.scene.isActive(k));
     this.fsBtn?.setVisible(!overlay);
     const p = this.pending;
     if (this.face?.visible && this.box.visible) {

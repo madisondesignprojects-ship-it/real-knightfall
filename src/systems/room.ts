@@ -81,6 +81,9 @@ export abstract class RoomScene extends Phaser.Scene {
     }
   }
 
+  /** Round 13: scenes with travel open the world map here (M key or the pause menu's Map). */
+  openMap?(): Promise<void> | void;
+
   /** Pause menu (Resume / Journal / Codex / Title). Ignored during cutscenes and dialogue. */
   openPause() {
     if (this.busy || this.ui.talking || !this.scene.isActive()) return;
@@ -128,12 +131,13 @@ export abstract class RoomScene extends Phaser.Scene {
     this.playerShadow.setPosition(this.player.x, this.player.y - 0.5).setDepth(this.player.y - 0.5);
     this.player.setDepth(this.player.y);
     if (this.busy || this.ui.talking) {
-      Controls.key('KeyP');
+      Controls.key('KeyP'); Controls.key('KeyM');
       this.hint.setVisible(false);
       if (!this.player.anims.isPlaying || this.busy) this.player.anims.stop();
       return;
     }
     if (Controls.cancel() || Controls.key('KeyP')) { this.openPause(); return; }
+    if (Controls.key('KeyM') && this.openMap) { const m = this.openMap.bind(this); this.run(() => m()); return; }
     let vx = Controls.x, vy = Controls.y;
     const len = Math.hypot(vx, vy);
     if (len > 1) { vx /= len; vy /= len; }

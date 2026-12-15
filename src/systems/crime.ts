@@ -31,7 +31,7 @@ export function trustLabel(v = trust()) {
 export const elowenFights = () => trust() >= 20;
 export function elowenReact(delta: number): string {
   const v = trust();
-  if (delta > 0) return v >= 80 ? `${GIRL.name} takes your hand without a word.` : `${GIRL.name} watches the freed captives go, and smiles at you for the first time in a while.`;
+  if (delta > 0) return v >= 80 ? `${GIRL.name} gives you a small, serious nod. “That was right.”` : `${GIRL.name} watches the freed captives go, and smiles at you for the first time in a while.`;
   if (v < 20) return `${GIRL.name} won't look at you. She walks well behind now, and she will not fight at your side.`;
   if (v < 40) return `${GIRL.name} flinches when you come near. “Is that what you'd do to me?”`;
   return `${GIRL.name} goes very quiet. “That's not what knights do.”`;

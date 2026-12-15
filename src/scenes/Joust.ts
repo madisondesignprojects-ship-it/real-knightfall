@@ -1,3 +1,4 @@
+import { shake } from '../fx/shake';
 import Phaser from 'phaser';
 import { Controls } from '../core/controls';
 import { Sfx } from '../core/audio';
@@ -138,7 +139,7 @@ export class JoustScene extends Phaser.Scene {
           const theirs = roll < 0.25 - skill * 0.2 ? 3 : roll < 0.75 ? 1 : 0;
           this.me += mine; this.them += theirs; this.score();
           if (!Recorded.pick(['hit', 'hit2'], 0.6)) Sfx.thud();
-          this.cameras.main.shake(180, mine === 3 ? 0.012 : 0.006);
+          shake(this, 180, mine === 3 ? 0.012 : 0.006);
           const tx = mine === 3 ? 'Your lance shatters on the centre of their shield!' : mine === 1 ? 'A glancing hit.' : struck === null ? 'You never lowered your lance.' : 'You miss.';
           const ty = theirs === 3 ? ' Their lance breaks square on yours.' : theirs === 1 ? ' They catch your shield edge.' : ' They miss.';
           if (mine === 3 && Math.random() < 0.3) {

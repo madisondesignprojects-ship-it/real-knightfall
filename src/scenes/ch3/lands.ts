@@ -116,7 +116,7 @@ export const LANDS: Partial<Record<HouseId, Land>> = {
         async (c) => { c.change(-4, 'Dyed a Sisaliss banner Baylor red'); await c.say('The whole street goes silent. A child starts laughing. Ssera does not.', 'Ssera the Dyer'); },
       ], ['“Our banner flies green over the Council hall. Your green.”', '“The Walton trader paid well for our gold.”', '“The red one is still in the vat. We use it to scare children.”']) },
       { id: 'sis_stone', at: [70, 128], run: (c) => once(c, 'sis_stone', 'The serpent stone is warm. Locals say if you whisper a true secret to it, the grass will keep you safe.', ['Whisper a true secret', 'Whisper a lie', 'Pour a cup of milk at its base'], undefined, [
-        async (c) => { c.change(4, 'Told the serpent stone a truth'); void c.kindle('kind'); await c.say(['You whisper it. The grass bends away from you in a slow ring, as if listening.', 'An old woman nods. “It liked that one.”']); },
+        async (c) => { c.change(4, 'Told the serpent stone a truth'); void c.kindle('kind'); await c.say('You whisper it. The grass bends away from you in a slow ring, as if listening.'); await c.say('“It liked that one. Last fellow told it he’d never cheated at dice. The grass laughed for a week.”', 'Old Grass-Wife'); },
         async (c) => { c.item('nightshade', 1); c.change(-2); await c.say('The grass hisses. Something cold brushes your ankle. When you look down, a sprig of nightshade lies on your boot.'); },
         async (c) => { c.change(3, 'Honoured the serpent stone'); await c.say('A thin green snake drinks the milk, looks at you, and goes. Tol, watching, looks impressed.'); },
       ], ['The grass bends politely around your boots.', 'The grass hisses when you pass.', 'A thin green snake suns itself on the stone. It does not leave.']) },
@@ -212,7 +212,7 @@ export const LANDS: Partial<Record<HouseId, Land>> = {
     events: [
       { id: 'mit_crypt', at: [405, 120], run: (c) => once(c, 'mit_crypt', 'Letters are carved on the crypt door: “The more you take from me, the bigger I become. What am I?”', ['“A hole.”', '“A debt.”', '“Silence.”'], undefined, [
         async (c) => { c.item('bandage', 2); c.item('poison', 1); c.change(4, 'Answered the riddle of the Grimwater crypt'); await c.say(['The door grinds open a hand’s width. Inside, on a stone shelf: two bandages and a vial, left for whoever was clever.', 'From somewhere below, someone claps, slowly.']); },
-        async (c) => { c.change(1); await c.say('Nothing opens, but a dry voice from the dark says: “A Walton answer. Not wrong, in Walton.”'); },
+        async (c) => { c.change(1); await c.say('“A Walton answer. Not wrong, in Walton.” The voice from the dark sounds bored. Nothing opens.', 'Voice in the Crypt'); },
         async (c) => { c.shake(); c.change(-1); await c.say('Cold air breathes out of the cracks, and your lantern gutters. You decide not to guess again.'); },
       ], ['The crypt door stands a hand’s width open. Nobody has closed it.', 'The dry voice laughs as you pass.', 'The crypt door is very closed.']) },
       { id: 'mit_crow', at: [60, 128], run: (c) => once(c, 'mit_crow', 'Bram offers to send a crow anywhere in Aldmoor for 3 marks. “Or,” he says, “I could tell you what the last crow carried. For 6.”', ['Send a crow to say Elowen is safe (3)', 'Buy the last crow’s secret (6)'], 'Crow-Keeper Bram', [
@@ -243,7 +243,7 @@ export const LANDS: Partial<Record<HouseId, Land>> = {
     events: [
       { id: 'cho_stars', at: [50, 128], run: (c) => once(c, 'cho_stars', 'Ilima hands you a brass lens. “Choose a star. I will read it for you.”', ['The bright one shaped like a sword', 'The small one beside it', 'The grey smudge low in the east'], 'Star-Reader Ilima', [
         async (c) => { c.change(4, 'Had your star read in Haloport'); await c.say('“The Knight. It burns hard and brief. It means a long road and a short rest.” She frowns. “Rest anyway.”', 'Star-Reader Ilima'); },
-        async (c) => { c.change(5, 'Chose the Child-star in Haloport'); void c.kindle('kind'); await c.say(['“The Child. It never leaves the Knight’s side.” She glances at you strangely.', c.companion ? 'Elowen squeezes your hand.' : '“Someone is waiting for you, I think.”'], 'Star-Reader Ilima'); },
+        async (c) => { c.change(5, 'Chose the Child-star in Haloport'); void c.kindle('kind'); await c.say(['“The Child. It never leaves the Knight’s side.” She glances at you strangely.', c.companion ? 'Elowen tugs your sleeve. “She means me, doesn’t she? I’m the Child. I’m a star.”' : '“Someone is waiting for you, I think.”'], 'Star-Reader Ilima'); },
         async (c) => { c.change(2); await c.say(['Ilima lowers the lens very slowly. “That is not a star. That is the Greyfall.”', '“The Hierophant should hear of this.”'], 'Star-Reader Ilima'); },
       ], ['“Your sword-star is bright tonight.”', '“The Child-star is still beside the Knight. Good.”', '“The grey smudge is a little bigger. Do not tell anyone I said so.”']) },
       { id: 'cho_turtle', at: [360, 146], run: (c) => once(c, 'cho_turtle', 'A sea turtle lies on its back above the tide line, flippers waving slowly. A gull is watching hopefully.', ['Flip it and walk it to the water', 'Take its shell to sell (dark)', 'Race Kai to the reef instead (Vigor)'], undefined, [

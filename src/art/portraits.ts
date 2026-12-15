@@ -4,6 +4,7 @@ import { HAIR_COLORS, EYE_COLORS, SKIN } from './characters';
 import { HOUSES, type HouseId } from '../core/houses';
 import { FOLK, GIRL, MOM, TRADER, JAILER, HERALD } from '../core/names';
 import { Save } from '../core/save';
+import { currentCapital, currentLand } from '../systems/travel';
 
 /**
  * Round 11 (G4): dialogue portraits drawn in code. Each face is a 40x40 sheet of 12 frames:
@@ -143,6 +144,8 @@ let registry: Map<string, { key: string; spec: () => FaceSpec }> | null = null;
 function build() {
   const r = new Map<string, { key: string; spec: () => FaceSpec }>();
   const add = (name: string, spec: () => FaceSpec) => r.set(name, { key: `face_${hash(name)}`, spec });
+  const elowen = (): FaceSpec => ({ skin: '#f8dcc4', hair: '#ecd27a', style: 'braid', eye: '#3a7a4a', clothes: '#4e6a3a', trim: '#e8d8b0', bg: '#3a5a3a', kid: true, freckles: true, hood: '#4e6a3a', flat: true });
+  r.set('Little Girl', { key: 'face_elowen_kid', spec: elowen });
   add(GIRL.name, () => ({ skin: '#f8dcc4', hair: '#ecd27a', style: 'braid', eye: '#3a7a4a', clothes: '#4e6a3a', trim: '#e8d8b0', bg: '#3a5a3a', kid: true, freckles: true, hood: '#4e6a3a', flat: true }));
   add(MOM, () => ({ skin: SKIN, hair: '#6a3a1e', style: 'bun', eye: '#3a2a1a', clothes: '#b05a5a', trim: '#7a3a3a', bg: '#6a5a6a', flat: true }));
   add(TRADER, () => ({ skin: '#e0b088', hair: '#5a3420', style: 'short', eye: '#3a2a1a', clothes: '#8a6a3a', trim: '#d8c090', bg: '#6a5a3a', beard: true }));
@@ -176,8 +179,11 @@ export function portraitFor(scene: Phaser.Scene, speaker?: string): string | nul
   }
   if (!registry) registry = build();
   let e = registry.get(speaker);
-  if (!e && /Guard|Captain|Watch|Warden|Herald/.test(speaker)) { const house = (Save.data.hero?.house ?? 'walton') as HouseId; addFace(speaker, house, 'guard'); e = registry.get(speaker); }
-  if (!e) { const house = (Save.data.hero?.house ?? 'walton') as HouseId; addFace(speaker, house); e = registry.get(speaker); }
+  // Round 13: anyone without a set face gets one in the colours of the place you are standing in
+  const here = (): HouseId => { try { return scene.scene.isActive('Capital') ? currentCapital() : currentLand(); } catch { return (Save.data.hero?.house ?? 'walton') as HouseId; } };
+  if (!e && /Guard|Captain|Watch|Warden|Herald|Squire/.test(speaker)) { addFace(speaker, here(), 'guard'); e = registry.get(speaker); }
+  if (!e && /Keeper|Smith|Merchant|Seller|Trader|Chandler|Tailor|Apothecary|Fletcher|Bowyer/.test(speaker)) { addFace(speaker, here(), 'merchant'); e = registry.get(speaker); }
+  if (!e) { addFace(speaker, here()); e = registry.get(speaker); }
   return faceTexture(scene, e!.key, e!.spec());
 }
 

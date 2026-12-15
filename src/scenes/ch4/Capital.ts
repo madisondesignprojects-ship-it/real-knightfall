@@ -1,5 +1,7 @@
+import { shake } from '../../fx/shake';
 import Phaser from 'phaser';
-import { RoomScene } from '../../systems/room';
+import { RoomScene, type Interactable } from '../../systems/room';
+import { SPECIAL_SIGN, type ShopKind } from '../../systems/shops';
 import { hangSign, type BuildingType } from '../../art/signs';
 import { Sfx } from '../../core/audio';
 import { Music } from '../../core/audiofiles';
@@ -45,6 +47,7 @@ export class CapitalScene extends RoomScene {
   private trail: { x: number; y: number }[] = [];
   private gIdle = 0;
   private thief?: Phaser.GameObjects.Sprite;
+  private doors: Interactable[] = [];
 
   constructor() { super('Capital'); }
 
@@ -75,42 +78,54 @@ export class CapitalScene extends RoomScene {
     // Round 12: HD-2D stonework baked per biome (src/art/buildings.ts); same outlines as before
     makeCapital(this, b, CW);
     this.add.image(0, 48, 'cap_wall').setOrigin(0).setDepth(-124);
-    for (const x of [0, 160, 330, 500]) this.add.image(x - 3, 28, 'cap_tower').setOrigin(0).setDepth(-123);
+    // Round 13 (banners): towers stand in the gaps between the houses and stalls, so their banners never hide behind a roof
+    const TOWERS = [-3, 268, 455, 600];
+    for (const x of TOWERS) this.add.image(x, 28, 'cap_tower').setOrigin(0).setDepth(-123);
     this.add.image(634, -10, 'cap_keep').setOrigin(0).setDepth(-122);
     void wall;
     // paving
     for (let i = 0; i < 160; i++) this.add.rectangle((i * 47) % CW, 104 + ((i * 29) % 46), 6, 1, trim, 0.18).setDepth(-150);
     // the keep at the east end
     // Round 10 (XXI): banners hang from the towers, flank the gate and the keep door
+    const hc = Phaser.Display.Color.HexStringToColor(h.trim).color;
     const banner = (x: number, y: number, w: number, h: number) => {
-      g.fillStyle(0x2a1a12, 1).fillRect(x - w / 2 - 2, y - 2, w + 4, 3);
-      g.fillStyle(trim, 1).fillRect(x - w / 2 - 1, y - 1, w + 2, 1);
-      g.fillStyle(0xe8c860, 1).fillRect(x - w / 2 - 3, y - 2, 1, 3).fillRect(x + w / 2 + 2, y - 2, 1, 3);
-      this.add.rectangle(x, y, w, h, col).setOrigin(0.5, 0).setDepth(-110);
-      // Round 12: cloth folds, light on the left, shade on the right, a gold hem
+      // Round 13: an iron rod with gold finials, bolted to the stone; the cloth hangs from it with a house-trim border so dark colours still read
+      g.fillStyle(0x1a120c, 1).fillRect(x - w / 2 - 3, y - 2, w + 6, 3);
+      g.fillStyle(0x4a3a2a, 1).fillRect(x - w / 2 - 2, y - 2, w + 4, 1);
+      g.fillStyle(0xe8c860, 1).fillRect(x - w / 2 - 4, y - 3, 2, 4).fillRect(x + w / 2 + 2, y - 3, 2, 4);
+      g.fillStyle(0x1a120c, 1).fillRect(x - w / 2, y - 4, 1, 2).fillRect(x + w / 2 - 1, y - 4, 1, 2);
+      this.add.rectangle(x, y + 1, w + 2, h, hc).setOrigin(0.5, 0).setDepth(-111);
+      this.add.triangle(x, y + h + 1, 0, 0, w + 2, 0, w / 2 + 1, 5, hc).setOrigin(0.5, 0).setDepth(-111);
+      this.add.rectangle(x, y + 1, w, h - 1, col).setOrigin(0.5, 0).setDepth(-110);
       this.add.rectangle(x - w / 2, y + 1, 1, h - 1, 0xffffff, 0.18).setOrigin(0, 0).setDepth(-110);
       this.add.rectangle(x + w / 2 - 2, y + 1, 2, h - 1, 0x000000, 0.25).setOrigin(0, 0).setDepth(-110);
       this.add.rectangle(x, y + 1, w, 2, 0x000000, 0.3).setOrigin(0.5, 0).setDepth(-110);
-      this.add.rectangle(x, y + h - 2, w, 1, 0xe8c860, 0.8).setOrigin(0.5, 0).setDepth(-110);
-      this.add.triangle(x, y + h, -w / 2, 0, w / 2, 0, 0, 4, col).setOrigin(0.5, 0).setDepth(-110);
+      this.add.rectangle(x, y + h - 2, w, 1, hc, 0.9).setOrigin(0.5, 0).setDepth(-110);
+      this.add.triangle(x, y + h, 0, 0, w, 0, w / 2, 4, col).setOrigin(0.5, 0).setDepth(-110);
       this.add.image(x, y + h * 0.45, sigilKey(this.house)).setDisplaySize(w * 0.7, w * 0.85).setDepth(-109);
     };
-    for (const x of [173, 343, 513]) banner(x, 38, 14, 26);
-    banner(62, 66, 10, 20); banner(108, 66, 10, 20);
+    // one banner centred on every tower, clear of the roofs in front (bottom tip at y 64, roofs and awnings start lower)
+    for (const x of TOWERS) banner(x + 16, 36, 14, 23);
+    // the gate pair, high on the wall above the guards' heads
+    banner(60, 60, 10, 19); banner(110, 60, 10, 19);
+    // the keep door pair, on the plain stone between the windows and the door arch
     banner(725, 52, 12, 28); banner(805, 52, 12, 28);
     // the gate (west)
     // market: houses, stalls, fountain, lanterns
     for (const [x, v] of [[150, 0], [230, 1], [420, 0], [560, 1]] as const) { this.add.image(x, 102, `hl_cottage${v}`).setOrigin(0.5, 1).setDepth(102); this.wall(x - 24, 92, 48, 10); light(this, x - 14, 82, 0.18, 0xffc060, 0.5, 0.1); }
-    (['blacksmith', 'inn', 'temple', 'guard'] as BuildingType[]).forEach((t, i) => hangSign(this, [150, 230, 420, 560][i] - 4, 70, t));
+    // Round 13: four shops you can walk into, plus three market stalls that trade
+    const kinds: ShopKind[] = ['blacksmith', 'tailor', 'bowyer', 'special'];
+    kinds.forEach((k, i) => { const x = [150, 230, 420, 560][i]; hangSign(this, x - 4, 70, (k === 'special' ? SPECIAL_SIGN[this.house] : k) as BuildingType); this.doors.push({ x: x + 1, y: 106, r: 10, hintY: 82, priority: 1, use: () => this.enterShop(k) }); });
+    this.doors.push({ x: 300, y: 114, r: 12, hintY: 82, use: () => this.enterShop('alchemist') }, { x: 480, y: 114, r: 12, hintY: 82, use: () => this.enterShop('inn') });
     hangSign(this, 372, 80, 'store', 109);
     for (const x of [300, 360, 480]) { this.add.image(x, 108, 'hl_stall').setOrigin(0.5, 1).setDepth(108).setTint(x === 360 ? 0xffe0c0 : 0xffffff); this.wall(x - 22, 100, 44, 8); }
     this.add.image(268, 136, 'hl_well').setOrigin(0.5, 1).setDepth(136).setScale(1.3).setTint(0xd8e8ff); this.wall(254, 128, 28, 7);
     this.add.particles(268, 112, 'dot', { speedY: { min: -14, max: -8 }, speedX: { min: -5, max: 5 }, gravityY: 30, lifespan: 900, frequency: 70, tint: 0xbfe0ff, alpha: { start: 0.8, end: 0 } }).setDepth(137);
-    for (const x of [120, 330, 450, 600, 720, 810]) { this.add.image(x, 106, 'hl_lantern').setOrigin(0.5, 1).setDepth(106); light(this, x, 74, 0.35, 0xffb050, 0.55, 0.15); }
+    for (const x of [120, 330, 450, 600, 706, 824]) { this.add.image(x, 106, 'hl_lantern').setOrigin(0.5, 1).setDepth(106); light(this, x, 74, 0.35, 0xffb050, 0.55, 0.15); }
     // throne dais and braziers
     g.fillStyle(trim, 1).fillRect(790, 96, 90, 8);
-    this.add.rectangle(835, 70, 30, 30, col).setDepth(-100);
-    this.add.image(835, 70, sigilKey(this.house)).setDisplaySize(20, 24).setDepth(-99);
+    // Round 13: the house sigil carved into the dais front (it used to be a square floating on the keep wall, over a window)
+    this.add.image(835, 100, sigilKey(this.house)).setDisplaySize(6, 7).setDepth(-100).setAlpha(0.85);
     for (const x of [796, 874]) { this.add.image(x, 120, 'hl_fire').setOrigin(0.5, 1).setDepth(120).setScale(0.7); light(this, x, 110, 0.7, 0xff8030, 0.6, 0.3); this.wall(x - 4, 116, 8, 4); }
 
     // ---- people ----
@@ -139,12 +154,8 @@ export class CapitalScene extends RoomScene {
     this.setupPlayer(30, 128, 'hero', 'right');
     if (world().companion) this.girl = this.add.sprite(16, 126, 'npc_girl', FRAME.side).setOrigin(0.5, 1).setScale(0.85);
 
-    // Round 10 (A8): map posts at the gate and at the east end
-    for (const px of [20, CW - 16]) {
-      this.add.image(px, 132, 'hl_sign').setOrigin(0.5, 1).setDepth(132).setTint(0xffe0a0);
-      this.add.text(px, 96, 'E: Map', { fontFamily: FONT_UI, fontSize: '8px', color: '#ffe8a8', stroke: '#1a1220', strokeThickness: 2, resolution: 4 }).setOrigin(0.5, 1).setDepth(133);
-      this.things.push({ x: px, y: 128, r: 24, hintY: 100, priority: 20, use: () => this.leaveGate() });
-    }
+    // Round 13: the map opens with M or from the pause menu; no posts
+    this.things.push(...this.doors); this.doors = [];
     this.things.push({ x: 85, y: 116, r: 18, hintY: 86, use: () => this.captain() });
     this.things.push({ x: 236, y: 130, r: 14, hintY: 98, use: () => this.performer() });
     this.things.push({ x: 268, y: 140, r: 14, hintY: 108, use: () => this.fountain() });
@@ -167,7 +178,7 @@ export class CapitalScene extends RoomScene {
         await this.ui.card('Chapter 4', `The Court of ${F.capital}`, 2200);
       }
       await this.say(CITY[this.house].gate);
-      this.ui.objective(this.own ? (recall('ch4_audience') ? `${F.capital}. The road post by the west gate leads out.` : `Cross the city to the keep and seek an audience with ${F.ruler}.`) : `${F.capital}, seat of ${F.ruler}.${recall('envoyTo') && HOUSES[recall('envoyTo') - 1].id === this.house && !recall('envoyDone') ? ' Deliver your letter to the gate captain.' : ''}`);
+      this.ui.objective(this.own ? (recall('ch4_audience') ? `${F.capital}. Press M (or open the pause menu) for the map.` : `Cross the city to the keep and seek an audience with ${F.ruler}.`) : `${F.capital}, seat of ${F.ruler}.${recall('envoyTo') && HOUSES[recall('envoyTo') - 1].id === this.house && !recall('envoyDone') ? ' Deliver your letter to the gate captain.' : ''}`);
     }));
   }
 
@@ -186,10 +197,8 @@ export class CapitalScene extends RoomScene {
     notifyStanding(this, c, reason);
   }
 
-  private async leaveGate() {
-    const c = await this.ui.choose('The road post.', ['Open the map and travel', 'Stay in the city']);
-    if (c === 0) { Save.write(); await this.goto('WorldMap', { from: 'capital' }); }
-  }
+  /** Round 13: the world map (M key or the pause menu). */
+  async openMap() { Save.write(); await this.goto('WorldMap', { from: 'capital' }); }
 
   private async captain() {
     const s = world().standing[this.house];
@@ -216,7 +225,7 @@ export class CapitalScene extends RoomScene {
       spend: (n) => { const ok = Coin.spend(n); if (!ok) Sfx.deny(); return ok; },
       item: (id, n = 1) => addItem(id, n),
       hours: (n) => passHours(n),
-      shake: () => { Sfx.thud(); this.cameras.main.shake(250, 0.004); },
+      shake: () => { Sfx.thud(); shake(this, 250, 0.004); },
       companion: !!world().companion,
     };
   }
@@ -247,14 +256,23 @@ export class CapitalScene extends RoomScene {
 
   private async child() {
     const c = await this.ui.choose('A thin child in a doorway holds out a hand.', [`Give 3 ${Coin.name}`, 'Give a kind word', 'Ignore them']);
-    if (c === 0 && Coin.spend(3)) { this.changes(this.house, 1); await this.say('The child runs off to buy bread. Someone in a window nods at you.'); markDeed('kind'); if (this.girl) { changeTrust(2); await this.say('Elowen squeezes your hand.', GIRL.name); } }
-    else if (c === 1) await this.say('“You’re a knight?” The child looks you up and down. “You’re short for a knight.”');
+    if (c === 0 && Coin.spend(3)) { this.changes(this.house, 1); await this.say('The child runs off to buy bread. Someone in a window nods at you.'); markDeed('kind'); if (this.girl) { changeTrust(2); await this.say('“Good. Now do it again tomorrow. That’s how it works, I think.”', GIRL.name); } }
+    else if (c === 1) await this.say('“You’re a knight?” The child looks you up and down. “You’re short for a knight. And your boots are muddy. Do knights not have mums?”', 'Street Child');
   }
 
   private async merchant() {
-    const c = await this.ui.choose(`A spice-and-sundries stall. “The best prices in ${FOLK[this.house].capital}, for you!”`, ['Browse (bag)', 'Ask for news']);
-    if (c === 0) openOverlay(this, 'Bag');
-    else await this.say(`“${BANDITS} grow bold on the roads. And folk say the north is going grey, the way an ember does before it goes out. Nobody goes to look.”`, 'Stall-keeper');
+    const c = await this.ui.choose(`“The best prices in ${FOLK[this.house].capital}, for you! For everyone else too, but mostly you.”`, ['Step up to the stall', 'Ask for news', 'Walk on'], 'Stall-keeper');
+    if (c === 0) await this.enterShop('store');
+    else if (c === 1) await this.say(`“${BANDITS} grow bold on the roads. And folk say the north is going grey, the way an ember does before it goes out. Nobody goes to look. Nobody sensible.”`, 'Stall-keeper');
+  }
+
+  /** Round 13: step into a shop. */
+  private async enterShop(kind: ShopKind) {
+    Sfx.page();
+    this.cameras.main.fadeOut(250, 0, 0, 0);
+    await this.wait(260);
+    openOverlay(this, 'Shop', { kind, house: this.house });
+    this.events.once('resume', () => this.cameras.main.fadeIn(300, 0, 0, 0));
   }
 
   private async pickpocket() {
@@ -290,7 +308,7 @@ export class CapitalScene extends RoomScene {
     // Elowen
     if (world().companion) {
       const t = trust();
-      await this.say(t >= 60 ? `“And the girl at your side looks at you like a daughter looks at a father. ${trustLabel(t)}. That tells me more than any herald.”` : t < 20 ? '“The girl stands as far from you as she can. Why?”' : '“And you bring a child to court. Curious.”', R);
+      await this.say(t >= 60 ? `“And the girl at your side trusts you. ${trustLabel(t)}. That tells me more than any herald.”` : t < 20 ? '“The girl stands as far from you as she can. Why?”' : '“And you bring a child to court. Curious.”', R);
       if (this.own) await this.say('Elowen whispers: “This is my house too. I remember the banners.”', GIRL.name);
     }
     await this.say(['“Hear me. The roads are failing. The north goes grey. And the houses would rather sharpen knives for each other than look up.”', '“I need someone who walked out of nowhere, owes no one, and can go where my envoys cannot.”'], R);
@@ -305,7 +323,7 @@ export class CapitalScene extends RoomScene {
       await this.say([`You swear. ${R} presses the letter into your hands. It is heavier than paper should be.`, `“Take it to ${FOLK[to].capital}. Do not open it. And do not let ${BANDITS} take it from you.”`], R);
     } else if (pick.startsWith('Ask leave')) {
       remember('ch4_elowen'); changeTrust(10);
-      await this.say([`${R} looks at the girl, then at you, and something in the hard face softens.`, '“Go. Find her people. A knight who keeps small promises might keep large ones. Come back when it is done.”', 'Elowen does not let go of your hand all the way out of the hall.'], R);
+      await this.say([`${R} looks at the girl, then at you, and something in the hard face softens.`, '“Go. Find her people. A knight who keeps small promises might keep large ones. Come back when it is done.”', 'Elowen marches out of the hall beside you, chin up, as if she won the audience herself.'], R);
     } else if (pick.startsWith('Refuse')) {
       remember('ch4_free');
       this.changes(this.house, -10, undefined, 'Refused the throne');
@@ -317,7 +335,7 @@ export class CapitalScene extends RoomScene {
     if (this.own) remember('ch4_audience');
     this.ui.letterbox?.(false);
     this.busy = false;
-    this.ui.objective(recall('ch4_oath') && this.own ? `Carry the sealed letter to ${FOLK[to].capital}. (Road post by the west gate)` : recall('ch4_elowen') && this.own ? 'Take Elowen home. Where is home for her? (To be continued.)' : 'The road post by the west gate leads anywhere you like.');
+    this.ui.objective(recall('ch4_oath') && this.own ? `Carry the sealed letter to ${FOLK[to].capital}. (M: map)` : recall('ch4_elowen') && this.own ? 'Take Elowen home. Where is home for her? (To be continued.)' : 'The world map (M) leads anywhere you like.');
     void own;
   }
 }

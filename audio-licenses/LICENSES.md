@@ -21,3 +21,11 @@ Converted to OGG Vorbis (q2) for the web; otherwise unchanged. Played per area w
 | m_town.ogg | Town Theme RPG | cynicmusic | https://opengameart.org/content/town-theme-rpg | Chapter 1 (home, street) |
 | m_egypt.ogg | Egyptian meditation music | HaelDB (dual OGA-BY 3.0 / CC0; used under CC0) | https://opengameart.org/content/egyptian-meditation-music | Title, Chapters 1-2 (book) |
 | m_inn.ogg | Medieval: The Old Tower Inn | RandomMind | https://opengameart.org/content/medieval-the-old-tower-inn | Tourney |
+
+## Round 13 music (CC0, licence checked on each OpenGameArt page on 2026-12-14)
+House Baylor's land music, replaced at Jacob's request (folk tavern: fiddle, flute and hand drum). Converted to OGG Vorbis (q2).
+
+| File | Title | Author | Source | Used for |
+|---|---|---|---|---|
+| m_minstrel.ogg | Medieval: Minstrel Dance | RandomMind | https://opengameart.org/content/medieval-minstrel-dance | House Baylor lands |
+| m_feast.ogg | Medieval: King's Feast | RandomMind | https://opengameart.org/content/medieval-kings-feast | House Baylor lands |

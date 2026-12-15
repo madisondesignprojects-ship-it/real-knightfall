@@ -1,8 +1,10 @@
+import { shake } from '../../fx/shake';
 import Phaser from 'phaser';
 import { ghostFree, markDeed, perk, train } from '../../systems/sky';
 import { HIRELINGS, roll, accuser, chainCaptives, chainUnlocked, changeTrust, elowenReact, hirePrice, inspireChance, trust, trustLabel, volunteer, type Crime, type Fighter } from '../../systems/crime';
 import { currentLand, ownHouse, setLand } from '../../systems/travel';
 import { hangSign, type BuildingType } from '../../art/signs';
+import { SPECIAL_SIGN, type ShopKind } from '../../systems/shops';
 import { RoomScene, type Interactable } from '../../systems/room';
 import { Sfx } from '../../core/audio';
 import { Music, Recorded } from '../../core/audiofiles';
@@ -57,6 +59,7 @@ export class HomelandScene extends RoomScene {
   private barricade?: { g: Phaser.GameObjects.Graphics; wall: Phaser.Geom.Rectangle };
   private campKnown() { return !!recall('metElder') || recall('villagerTalks') > 0 || !!recall('roadWins'); }
   private girlThing?: Interactable;
+  private doors: Interactable[] = [];
 
   constructor() {
     super('Homeland');
@@ -101,8 +104,14 @@ export class HomelandScene extends RoomScene {
     const cottage = (x: number, v: number) => { this.add.image(x, 102, `hl_cottage${v}`).setOrigin(0.5, 1).setDepth(102); this.wall(x - 24, 92, 48, 10); L(light(this, x - 14, 82, 0.18, 0xffc060, 0.5, 0.1)); L(light(this, x + 16, 82, 0.18, 0xffc060, 0.5, 0.1)); };
     P.cottages.forEach(([x, v]) => cottage(x, v));
     // Round 10: every building has a type and a picture sign
-    const types: BuildingType[][] = [['home', 'alchemist', 'inn', 'blacksmith'], ['stable', 'temple', 'inn', 'guard']];
-    P.cottages.forEach(([x], i) => hangSign(this, x - 4, 70, types[this.visiting ? 1 : 0][i % 4]));
+    // Round 13: every one of these is a shop you can walk into; the first is the land's own speciality
+    const kinds: ShopKind[] = this.visiting ? ['special', 'blacksmith', 'alchemist', 'inn'] : ['special', 'alchemist', 'inn', 'blacksmith'];
+    const signOf = (k: ShopKind): BuildingType => (k === 'special' ? SPECIAL_SIGN[this.house] : k);
+    P.cottages.forEach(([x], i) => {
+      const k = kinds[i % 4];
+      hangSign(this, x - 4, 70, signOf(k));
+      this.doors.push({ x: x + 1, y: 106, r: 10, hintY: 82, priority: 1, use: () => this.enterShop(k) });
+    });
     hangSign(this, P.stall + 16, 76, 'store', 105);
     // Round 6: chimney smoke drifting with the wind
     for (const [x] of P.cottages) this.add.particles(x + 12, 58, 'mote', { speedY: { min: -9, max: -5 }, speedX: { min: 2, max: 6 }, scale: { start: 1.2, end: 3.5 }, alpha: { start: 0.35, end: 0 }, lifespan: 4200, frequency: 420, tint: 0xd8d4d0 }).setDepth(101);
@@ -137,7 +146,7 @@ export class HomelandScene extends RoomScene {
     this.fireflies = this.add.particles(0, 0, 'dot', { x: { min: 0, max: HW }, y: { min: 96, max: 150 }, lifespan: { min: 2500, max: 4500 }, speedX: { min: -6, max: 6 }, speedY: { min: -5, max: 3 }, scale: { min: 1, max: 1.6 }, alpha: { onEmit: () => 0, onUpdate: (_p: unknown, _k: string, t: number) => Math.max(0, Math.sin(t * Math.PI * 3)) }, tint: 0xd8ff80, frequency: 90, blendMode: 'ADD' }).setDepth(9005);
     grade(this, b.mood, { tilt: 0.35 });
     cam.fadeIn(800, 0, 0, 0);
-    Music.area(this.visiting ? `land_${this.house}` : 'homeland');
+    Music.area(this.visiting || this.house === 'baylor' ? `land_${this.house}` : 'homeland');
 
     // ---- people ----
     const npc = (key: string, x: number, y: number, face: 'down' | 'side' = 'down', flip = false) => {
@@ -177,6 +186,7 @@ export class HomelandScene extends RoomScene {
     this.things.push(this.horseThing);
 
     // ---- interactions ----
+    this.things.push(...this.doors); this.doors = [];
     this.things.push({ x: P.stall, y: 116, r: 16, hintY: 80, use: () => this.merchant() });
     this.things.push({ x: P.stall + 24, y: 108, r: 9, hintY: 86, use: () => this.stealStall() });
     this.things.push({ x: P.elder[0], y: P.elder[1], r: 14, hintY: P.elder[1] - 34, use: () => this.elder() });
@@ -226,17 +236,10 @@ export class HomelandScene extends RoomScene {
     this.things.push({ x: 1200, y: 146, r: 16, hintY: 118, use: () => this.chainCamp() });
     this.things.push({ x: P.well[0], y: P.well[1], r: 12, hintY: P.well[1] - 32, use: () => this.well() });
     this.things.push({ x: 596, y: 122, r: 14, hintY: 88, enabled: () => clock().season === 'Summer', use: () => this.herald() });
-    this.things.push({ x: 486, y: 114, r: 12, hintY: 86, use: () => this.say([`A carved sign: "${this.F.village}." Below it, the sigil of ${h.name}.`, `West lies the village; east runs ${ROAD} into ${this.F.wild}. Somewhere beyond is ${this.F.capital}, seat of ${this.F.ruler}.`]) });
+    this.things.push({ x: 486, y: 114, r: 12, hintY: 86, use: () => this.say([`A carved sign: "${this.F.village}." Below it, the sigil of ${h.name}.`, `West lies the village; east runs ${ROAD} into ${this.F.wild}. Somewhere beyond is ${this.F.capital}, seat of ${this.F.ruler}.`, 'Someone has scratched underneath: “BANDITS PLEASE WIPE YOUR FEET.” Someone else has added: “AND KNOCK.”']) });
     // Round 10: keep a direct handle (the update loop used to move whatever was last in `things`, which after Round 9 was the road post)
     if (this.girl) { this.girlThing = { x: 0, y: 0, r: 12, hintY: 0, priority: 2, use: () => this.girlTalk() }; this.things.push(this.girlThing); }
-    // Round 9: the road post at the west end of the village opens the world map
-    // Round 10 (A8): a map post at both ends of the land, big trigger, wins over Elowen when you stand at it
-    for (const [px, py] of [[20, 134], [HW - 26, 114]]) {
-      this.add.image(px, py, 'hl_sign').setOrigin(0.5, 1).setDepth(py).setTint(0xffe0a0);
-      L(light(this, px, py - 16, 0.3, 0xffd070, 0.5, 0.2));
-      this.add.text(px, py - 36, 'E: Map', { fontFamily: FONT_UI, fontSize: '8px', color: '#ffe8a8', stroke: '#1a1220', strokeThickness: 2, resolution: 4 }).setOrigin(0.5, 1).setDepth(py + 1);
-      this.things.push({ x: px, y: py - 2, r: 24, hintY: py - 30, priority: 20, use: () => this.roadPost() });
-    }
+    // Round 13: no more map posts. The world map opens with M or from the pause menu (see openMap).
 
     // HUD
     this.coinTxt = this.ui.add.text(940, 62, '', { fontFamily: FONT_UI, fontSize: '18px', color: '#e9cc7a', stroke: '#120d18', strokeThickness: 4 }).setOrigin(1, 0).setDepth(7);
@@ -263,11 +266,18 @@ export class HomelandScene extends RoomScene {
 
   private helpedCart() { return !!recall('cartHelped'); }
 
-  /** Round 9: the road post. Opens the world map once your own road is safe. */
-  private async roadPost() {
-    if (!this.visiting && !recall('roadWins')) { await this.say(`A road post with six painted arms, one for each great house. "The roads are not safe," someone has chalked under it. Clear ${BANDITS} from ${this.F.wild} first.`); return; }
-    const c = await this.ui.choose(`A road post with six painted arms. The longest points toward ${FOLK[ownHouse()].capital}.`, ['Open the map and travel', 'Stay'], undefined);
-    if (c === 0) { Save.write(); this.goto('WorldMap', { from: 'land' }); }
+  /** Round 13: the world map (M key or the pause menu). Opens once your own road is safe. */
+  async openMap() {
+    if (!this.visiting && !recall('roadWins')) {
+      const quips = [
+        `You unfold the map. Someone has drawn a skull over ${this.F.wild} and written “NOPE” beside it. Clear ${BANDITS} from the road first.`,
+        `The map is very clear on this point: the only road out runs through ${BANDITS}. Deal with them first, brave one.`,
+        `You could travel… straight through a camp of ${BANDITS}, waving. Or you could clear ${this.F.wild} first.`,
+      ];
+      await this.say(quips[clock().day % quips.length]);
+      return;
+    }
+    Sfx.page?.(); Save.write(); await this.goto('WorldMap', { from: 'land' });
   }
 
   private async visitGreeting() {
@@ -276,15 +286,15 @@ export class HomelandScene extends RoomScene {
     const rival = (own === 'baylor' && this.house === 'sisaliss') || (own === 'sisaliss' && this.house === 'baylor');
     const line = rival ? `“A ${houseById(own).name} sigil, here? Keep your hand off your blade and your eyes down, and maybe you leave the way you came.”`
       : s >= 70 ? `“We know your name even here. Welcome to ${this.F.village}, friend of ${houseById(this.house).name}.”`
-      : s < 30 ? '“Another stranger with a sword. Stay where the watch can see you.”'
-      : `“Travellers are welcome in ${this.F.village}, as long as they pay for what they take.”`;
+      : s < 30 ? '“Another stranger with a sword. Stay where the watch can see you. The watch is me. I can see you.”'
+      : `“Travellers are welcome in ${this.F.village}, as long as they pay for what they take. The shops are open, the doors are real, and the shopkeepers bite only on holy days.”`;
     await this.say(line, this.F.guard);
   }
 
   private updateObjective() {
-    if (this.visiting) { this.ui.objective(`${this.F.village}, ${houseById(this.house).name}. Road post: west end.`); return; }
-    if (recall('elderReward') && !recall('ch4_audience')) { this.ui.objective(`Chapter 4: ride to ${this.F.capital} to meet ${this.F.ruler}. (Road post, west end)`); return; }
-    if (recall('ch4_audience') && recall('envoyTo') && !recall('envoyDone')) { this.ui.objective(`Carry the sealed letter to ${FOLK[HOUSES[recall('envoyTo') - 1].id].capital}. (Road post, west end)`); return; }
+    if (this.visiting) { this.ui.objective(`${this.F.village}, ${houseById(this.house).name}. (M: map)`); return; }
+    if (recall('elderReward') && !recall('ch4_audience')) { this.ui.objective(`Chapter 4: ride to ${this.F.capital} to meet ${this.F.ruler}. (M: map)`); return; }
+    if (recall('ch4_audience') && recall('envoyTo') && !recall('envoyDone')) { this.ui.objective(`Carry the sealed letter to ${FOLK[HOUSES[recall('envoyTo') - 1].id].capital}. (M: map)`); return; }
     if (!recall('metElder')) this.ui.objective('Find someone in charge in the village.');
     else if (!recall('roadWins')) this.ui.objective('Drive off the bandits camped in the wilderness to the east.');
     else if (!recall('elderReward')) this.ui.objective('Tell the elder the road is clear.');
@@ -326,7 +336,7 @@ export class HomelandScene extends RoomScene {
       spend: (n) => { const ok = Coin.spend(n); if (!ok) Sfx.deny(); this.refreshHud(); return ok; },
       item: (id, n = 1) => addItem(id, n),
       hours: (n) => passHours(n),
-      shake: () => { Sfx.thud(); this.cameras.main.shake(250, 0.004); },
+      shake: () => { Sfx.thud(); shake(this, 250, 0.004); },
       companion: !!world().companion,
     };
   }
@@ -533,7 +543,7 @@ export class HomelandScene extends RoomScene {
     w.fine += 10;
     remember('banned');
     Sfx.deny();
-    this.cameras.main.shake(200, 0.006);
+    shake(this, 200, 0.006);
     await this.say([text, `Caught! A fine of 10 ${Coin.name} is owed at the gate.`]);
     this.change(this.house, -6, 'thief', 'Caught stealing');
     this.refreshHud();
@@ -567,7 +577,7 @@ export class HomelandScene extends RoomScene {
       if (k === 0) {
         addItem('poison', -1);
         await this.kindle('dark');
-        if (roll() < 0.25) { Sfx.deny(); this.change(this.house, -5, undefined, 'Seen poisoning a cup'); await this.say('A squire knocks the cup away. “Poisoner!” The crowd hisses.'); }
+        if (roll() < 0.25) { Sfx.deny(); this.change(this.house, -5, undefined, 'Seen poisoning a cup'); await this.say('“Poisoner! I saw that! Everyone saw that! Mostly me!” The squire knocks the cup away and the crowd hisses.', 'Squire'); }
         else { poisoned = true; await this.say(`${opp.name} drains the cup and wipes his mouth. (The Poisoned Cup: he starts the fight poisoned.)`); }
       }
     }
@@ -586,14 +596,14 @@ export class HomelandScene extends RoomScene {
         const h = HIRELINGS[k - 1];
         if (!Coin.spend(hirePrice(h))) { Sfx.deny(); await this.say('You cannot afford that champion.'); continue; }
         champ = h;
-        await this.say(`${h.name} pockets the coin and draws steel. “For pay, I fight for anyone.”`);
+        await this.say(`${h.name} pockets the coin and draws steel. “For pay, I fight for anyone. For a little more, I even fight well.”`, h.name);
       } else if (k === HIRELINGS.length + 1) {
         const note = train('tongue', 0.5);
         if (note) await this.say(note);
         if (roll() * 100 < pct) {
           champ = volunteer(this.house);
           Sfx.chime();
-          await this.say(['You speak of the road, of the bandits, of the girl you carried home. The crowd falls quiet.', `${champ.name} steps out of the crowd. “I will stand for this one.” (Lv ${champ.lvl})`]);
+          await this.say('You speak of the road, of the bandits, of the girl you are taking home. The crowd falls quiet.'); await this.say(`${champ.name} steps out of the crowd. “I will stand for this one.” (Lv ${champ.lvl})`, champ.name);
         } else {
           Sfx.deny();
           await this.say('Your words fall flat. Nobody steps forward. (Speech grows with use.)');
@@ -664,7 +674,7 @@ export class HomelandScene extends RoomScene {
     if (c !== 0) { if (this.girl) await this.say(`${GIRL.name} lets out a breath she was holding.`); return; }
     if (roll() * 100 < chance) {
       Sfx.deny();
-      this.cameras.main.shake(200, 0.006);
+      shake(this, 200, 0.006);
       await this.say('She screams before you reach her. Doors bang open all down the lane.');
       this.change(this.house, -12, 'chainCaught', 'Caught at the Chain Trade');
       changeTrust(-15);
@@ -706,7 +716,7 @@ export class HomelandScene extends RoomScene {
       if (!this.favourFree('freeCaptives')) { await this.say('The camp is on guard since your last raid. Come back another day.'); return; }
       this.useFavour('freeCaptives');
       if (roll() * 100 < freeChance) {
-        await this.say('A slaver spots you at the chains. “Red Hand! To arms!”');
+        await this.say('“Oi! Hands off the merchandise! Red Hand, to arms!”', 'Red Hand Slaver');
         this.goto('Battle', { kind: 'road' });
         return;
       }
@@ -736,38 +746,19 @@ export class HomelandScene extends RoomScene {
 
   private async merchant() {
     const w = world();
-    if (recall('banned') && w.fine > 0) { await this.say('I don\'t trade with thieves. Settle your fine with the guard first.', this.F.merchant); return; }
-    const disc = (w.standing[this.house] >= 70 ? 0.9 : 1) * (perk('tongue_haggle') ? 0.9 : 1);
-    for (;;) {
-      const shop = this.visiting ? LANDS[this.house]?.shop : undefined;
-      const c = await this.ui.choose(`${shop?.hello ?? '“Fixed prices, fair goods.”'}${disc < 1 ? ` (${perk('tongue_haggle') ? 'Haggler' : 'Trusted'}: discount)` : ''}  You have ${w.coin} ${Coin.name}.`, ['Buy', 'Sell', 'Equip', 'Leave'], this.F.merchant);
-      if (c === 3 || c < 0) return;
-      if (c === 0) {
-        const stock = shop ? shop.stock.map((id) => itemById(id)) : ITEMS.filter((i) => i.price > 0 && i.id !== 'shortsword');
-        const shown = stock.slice(0, 6);
-        const k = await this.ui.choose('What will you buy?', [...shown.map((i) => `${i.name}  ${Math.ceil(i.price * disc * (shop?.mult ?? 1))}`), 'Back'], this.F.merchant);
-        if (k < 0 || k >= shown.length) continue;
-        const it = shown[k];
-        const cost = Math.ceil(it.price * disc * (shop?.mult ?? 1));
-        if (!Coin.spend(cost)) { Sfx.deny(); await this.say(`You need ${cost} ${Coin.name}.`, this.F.merchant); continue; }
-        if (it.id === 'quiver') addItem('arrow', 10); else addItem(it.id);
-        if (!Recorded.pick(['coin', 'coin2'], 0.5)) Sfx.confirm(); this.refreshHud();
-        await this.say(`Bought: ${it.name}. ${it.desc}`);
-        if (it.kind === 'weapon' || it.kind === 'armor') await this.tryEquip(it.id);
-      } else if (c === 1) {
-        const inv = Object.entries(w.inv).filter(([id, n]) => n > 0 && !(id === w.weapon && n === 1) && !(id === w.armor && n === 1)).slice(0, 6);
-        if (!inv.length) { await this.say('You have nothing I want.', this.F.merchant); continue; }
-        const k = await this.ui.choose('What will you sell?', [...inv.map(([id, n]) => `${itemById(id).name} ×${n}  +${sellPrice(itemById(id))}`), 'Back'], this.F.merchant);
-        if (k < 0 || k >= inv.length) continue;
-        const it = itemById(inv[k][0]);
-        addItem(it.id, -1); Coin.add(sellPrice(it)); if (!Recorded.pick(['coin', 'coin2'], 0.5)) Sfx.confirm(); this.refreshHud();
-      } else if (c === 2) {
-        const gear = Object.keys(w.inv).filter((id) => ['weapon', 'armor'].includes(itemById(id).kind)).slice(0, 6);
-        if (!gear.length) continue;
-        const k = await this.ui.choose('Equip what?', [...gear.map((id) => `${itemById(id).name}${id === w.weapon || id === w.armor ? ' (worn)' : ''}`), 'Back']);
-        if (k >= 0 && k < gear.length) await this.tryEquip(gear[k]);
-      }
-    }
+    if (recall('banned') && w.fine > 0) { await this.say('“I don’t trade with thieves. Settle your fine with the guard first. I’ll be counting my apples.”', this.F.merchant); return; }
+    await this.enterShop('store');
+  }
+
+  /** Round 13: step through a shop door into its interior. */
+  private async enterShop(kind: ShopKind) {
+    const w = world();
+    if (recall('banned') && w.fine > 0) { await this.say('A hand-written note is nailed to the door: “NO THIEVES. Yes, you. Pay the guard.”'); return; }
+    Sfx.page();
+    this.cameras.main.fadeOut(250, 0, 0, 0);
+    await this.wait(260);
+    openOverlay(this, 'Shop', { kind, house: this.house });
+    this.events.once('resume', () => { this.cameras.main.fadeIn(300, 0, 0, 0); this.refreshHud(); });
   }
 
   private async tryEquip(id: string) {
@@ -787,7 +778,7 @@ export class HomelandScene extends RoomScene {
       walton: { who: 'Pip the Harbour Runner', ask: 'A runner boy flashes a merchant’s ledger. “Found it on the quay. Prices, debts, who owes who. Worth a lot to the right person…”', opts: ['Return it to the merchant guild', 'Buy it and sell the secrets (dark)', 'Walk on'],
         out: async (c) => { if (c === 0) { this.change(H, 5, undefined, `Returned a ${hn} guild ledger`); Coin.add(3); this.refreshHud(); await this.say('The guild clerk pays a small finder’s fee and writes your name in a much nicer book.', 'Pip'); } else if (c === 1) { Coin.add(12); this.refreshHud(); this.change(H, -5, undefined, 'Sold guild secrets'); await this.kindle('dark'); await this.say('The secrets sell fast. Somewhere a merchant is ruined by morning.'); } } },
       embera: { who: 'Hild the Ice-Fisher', ask: 'Out on the frozen pond, the ice cracks with a sound like a whip. A fisher is waist-deep in black water, clawing at the edge.', opts: ['Crawl out flat and pull her free', 'Throw her your cloak as a rope', 'Walk on'],
-        out: async (c) => { if (c === 0) { this.cameras.main.shake(250, 0.004); this.change(H, 6, undefined, `Pulled a ${hn} fisher from the ice`); await this.kindle('kind'); await this.say('You drag her out, both of you shaking. “Ember-blessed,” she chatters. “You’re ember-blessed.”', 'Hild'); } else if (c === 1) { this.change(H, 3); await this.say('She hauls herself out on your cloak. It will dry. Probably.', 'Hild'); } } },
+        out: async (c) => { if (c === 0) { shake(this, 250, 0.004); this.change(H, 6, undefined, `Pulled a ${hn} fisher from the ice`); await this.kindle('kind'); await this.say('You drag her out, both of you shaking. “Ember-blessed,” she chatters. “You’re ember-blessed.”', 'Hild'); } else if (c === 1) { this.change(H, 3); await this.say('She hauls herself out on your cloak. It will dry. Probably.', 'Hild'); } } },
       mithius: { who: 'Brother Quiet', ask: 'A gravedigger who does not speak points at a stranger’s body by the barrow and then at his one shovel.', opts: ['Help him dig', 'Search the body first (dark)', 'Walk on'],
         out: async (c) => { if (c === 0) { passHours(1); this.change(H, 5, undefined, `Buried a stranger with ${hn}`); await this.kindle('kind'); await this.say('You dig until dusk. He bows once, very low. The Shade Conclave hears about everything.'); } else if (c === 1) { Coin.add(9); this.refreshHud(); this.change(H, -4); await this.kindle('dark'); await this.say('9 marks and a ring. Brother Quiet watches you the whole time, and says nothing, loudly.'); } } },
       chosen: { who: 'Nalu the Pearl-Diver', ask: 'A diver holds up a pearl as big as a thumbnail. “The Hierophant says a pearl must be prayed over before it is sold. Pray with me?”', opts: ['Kneel and pray with her', 'Buy the pearl as it is (10)', 'Walk on'],
@@ -816,7 +807,7 @@ export class HomelandScene extends RoomScene {
     if (recall('robbedTrader')) { await this.say('The trader eyes you warily and keeps a hand on the purse.', TRADER); return; }
     const c = await this.ui.choose(`A trader of ${hn} strains at a cart stuck in the mud. “Help a traveller?”`, ['Help push the cart', `Rob the trader (${catchChance(40, progress().side.pickpocket, false, 'pick')}% to be caught)`, 'Walk on'], TRADER);
     if (c === 0) {
-      Sfx.thud(); this.cameras.main.shake(300, 0.004);
+      Sfx.thud(); shake(this, 300, 0.004);
       remember('cartHelped');
       await this.say('Together you heave the cart free.');
       this.change(th, 6, undefined, `Helped ${TRADER} free the cart`);
@@ -825,7 +816,7 @@ export class HomelandScene extends RoomScene {
     } else if (c === 1) {
       remember('robbedTrader');
       const chance = catchChance(40, progress().side.pickpocket, false, 'pick');
-      if (Math.random() * 100 < chance) { await this.say('“Thief!” the trader shouts.'); this.change(th, -8); bump('caught'); }
+      if (Math.random() * 100 < chance) { await this.say('“Thief! THIEF! I can see you, you know. You’re standing right there.”', TRADER); this.change(th, -8); bump('caught'); }
       else { const got = Math.round((6 + Math.floor(Math.random() * 6)) * (perk('shadow_fence') ? 1.5 : 1)); Coin.add(got); await this.kindle('dark'); this.refreshHud(); await this.say(`You slip ${got} ${Coin.name} from the trader's purse while they push.`); }
     }
   }
@@ -859,7 +850,7 @@ export class HomelandScene extends RoomScene {
     const opts = ['How are you holding up?', 'Tell me about your home.', 'What happened before I found you?', 'Stay close to me.', 'Never mind.'];
     const c = await this.ui.choose(`${GIRL.name} looks up at you. (Trust: ${trustLabel(t)}, ${t}/100)`, opts, GIRL.name);
     if (c === 0) {
-      await this.say(t >= 60 ? ['“My feet hurt. But I’m not scared anymore. Mostly.”', 'She bumps her shoulder against your arm.'] : ['“I’m fine.” She is not fine. She is holding her whistle so tightly her knuckles are white.'], GIRL.name);
+      await this.say(t >= 60 ? ['“My feet hurt. But I’m not scared anymore. Mostly.”', 'She almost smiles. Almost. “Don’t tell anyone.”'] : ['“I’m fine.” She is not fine. She is holding her whistle so tightly her knuckles are white.'], GIRL.name);
       if (!recall('elowenAsked')) { remember('elowenAsked'); changeTrust(2); }
     } else if (c === 1) {
       await this.say([`“There were banners. Like the ones on your cloak.”`, '“Mum sang when she baked. I don’t remember the words anymore… that’s the worst part.”'], GIRL.name);

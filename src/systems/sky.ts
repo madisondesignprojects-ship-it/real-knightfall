@@ -229,4 +229,4 @@ export function ghostFree(day: number) {
 export const standingBonus = () => (perk('tongue_kin') ? 1 : 0) + (perk('oath') ? 1 : 0);
 
 /** Which constellation trains when you fight with this weapon. */
-export const weaponClass = (weapon: string): ConId => (weapon === 'bow' ? 'hawk' : weapon === 'greatsword' ? 'bear' : 'sword');
+export const weaponClass = (weapon: string): ConId => (/bow$/.test(weapon) ? 'hawk' : weapon === 'greatsword' ? 'bear' : 'sword');

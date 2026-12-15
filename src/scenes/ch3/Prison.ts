@@ -1,3 +1,4 @@
+import { shake } from '../../fx/shake';
 import { FONT_UI } from '../../core/constants';
 import { perk } from '../../systems/sky';
 import Phaser from 'phaser';
@@ -173,7 +174,7 @@ export class PrisonScene extends RoomScene {
       return this.escape();
     }
     Sfx.deny();
-    this.cameras.main.shake(150, 0.005);
+    shake(this, 150, 0.005);
     remember('sentence', this.sentence + 1);
     if (Math.random() < 0.5) remember('nail', 0);
     notifyStanding(this, deed(this.house, -2));
@@ -236,7 +237,7 @@ export class PrisonScene extends RoomScene {
     if (c !== 0) return;
     await this.wait(500);
     if (Math.random() * 100 < this.chainChance()) { Sfx.confirm(); await this.say('The worn link gives. You slip into the dark.'); return this.release('wild', 'Free. Far from the fire, Elowen runs out of the reeds to meet you.'); }
-    Sfx.deny(); this.cameras.main.shake(150, 0.006); remember('flint', 0);
+    Sfx.deny(); shake(this, 150, 0.006); remember('flint', 0);
     await this.say('“Oi!” The captor takes the flint and cuffs you. You will need to find another.', CAPTOR);
   }
 

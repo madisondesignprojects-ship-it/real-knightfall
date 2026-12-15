@@ -33,12 +33,13 @@ export class PauseScene extends Phaser.Scene {
     this.add.text(GAME_W / 2, 100, 'Paused', { fontFamily: FONT_TITLE, fontSize: '34px', color: COLORS.goldText }).setOrigin(0.5);
     this.items = [
       { label: 'Resume', act: () => this.resume() },
+      ...(this.mapScene() ? [{ label: 'Map (M)', act: () => this.map() }] : []),
       { label: 'Journal', act: () => this.open('Sheet') },
       ...(Save.data.hero && Save.flag('fieldWon') ? [{ label: 'Bag & Standing', act: () => this.open('Bag') }] : []),
       { label: 'World Codex', act: () => this.open('Codex') },
       { label: 'Title screen', act: () => this.toTitle() },
       { label: 'Settings', act: () => this.open('Settings') },
-      { label: () => `Music: ${Music.muted ? 'Off' : 'On'} (M)`, act: () => { Music.toggle(); this.refresh(); } },
+      { label: () => `Music: ${Music.muted ? 'Off' : 'On'} (N)`, act: () => { Music.toggle(); this.refresh(); } },
     ];
     this.rows = this.items.map((it, i) =>
       this.add.text(GAME_W / 2, 148 + i * 44, '', { fontFamily: FONT_UI, fontSize: '28px', color: COLORS.paper }).setOrigin(0.5)
@@ -46,7 +47,7 @@ export class PauseScene extends Phaser.Scene {
         .on('pointerover', () => { this.idx = i; this.refresh(); })
         .on('pointerdown', () => { this.idx = i; this.refresh(); it.act(); }),
     );
-    this.add.text(GAME_W / 2, 492, 'Your progress saves automatically.', { fontFamily: FONT_UI, fontSize: '15px', color: '#7a7088' }).setOrigin(0.5);
+    this.add.text(GAME_W / 2, 498, 'Your progress saves automatically.', { fontFamily: FONT_UI, fontSize: '15px', color: '#7a7088' }).setOrigin(0.5);
     this.refresh();
     Controls.clear();
     Controls.navQueue.length = 0;
@@ -55,6 +56,19 @@ export class PauseScene extends Phaser.Scene {
 
   private refresh() {
     this.rows.forEach((r, i) => r.setColor(i === this.idx ? COLORS.goldText : COLORS.paper).setText((i === this.idx ? '▶ ' : '') + (typeof this.items[i].label === 'function' ? (this.items[i].label as () => string)() : this.items[i].label as string)));
+  }
+
+  /** Round 13: the walkable scene underneath, if it can open the world map. */
+  private mapScene() {
+    if (!this.from) return null;
+    const r = this.scene.get(this.from) as unknown as { openMap?: () => Promise<void> | void; run?: (f: () => Promise<void> | void) => Promise<void> };
+    return r && typeof r.openMap === 'function' && typeof r.run === 'function' ? r : null;
+  }
+
+  private map() {
+    const r = this.mapScene();
+    this.resume();
+    if (r) { const m = r.openMap!.bind(r); void r.run!(() => m()); }
   }
 
   private resume() {
@@ -77,7 +91,8 @@ export class PauseScene extends Phaser.Scene {
   }
 
   update() {
-    if (Controls.key('KeyM')) { Music.toggle(); this.refresh(); }
+    if (Controls.key('KeyN')) { Music.toggle(); this.refresh(); }
+    if (Controls.key('KeyM') && this.mapScene()) { this.map(); return; }
     if (Controls.cancel() || Controls.key('KeyP')) { this.resume(); return; }
     const n = Controls.nav();
     if (n === 'up' || n === 'down') {

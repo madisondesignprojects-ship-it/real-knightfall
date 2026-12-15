@@ -1,3 +1,4 @@
+import { shake } from '../../fx/shake';
 import Phaser from 'phaser';
 import { Music } from '../../core/audiofiles';
 import { Sfx } from '../../core/audio';
@@ -82,7 +83,7 @@ export class BookFallScene extends Phaser.Scene {
     await this.tween({ targets: book, y: 138, x: 162, duration: 700, ease: 'Quad.in' });
     book.setDepth(138).setAngle(0);
     Sfx.thud();
-    this.cameras.main.shake(200, 0.004);
+    shake(this, 200, 0.004);
     const puff = this.add.particles(162, 138, 'mote', {
       speed: { min: 10, max: 40 }, angle: { min: 180, max: 360 }, lifespan: 700, scale: { start: 1.2, end: 0 }, alpha: { start: 0.6, end: 0 }, tint: 0x8a7060, emitting: false,
     }).setDepth(139);

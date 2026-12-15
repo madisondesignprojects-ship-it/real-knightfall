@@ -66,7 +66,8 @@ const AREAS: Record<Area, { tracks: string[]; loop?: boolean; gap?: [number, num
   // Round 9: each land has its own playlist, plus the capitals and the world map
   capital: { tracks: ['m_town', 'm_inn', 'medieval_theme'], gap: [15, 30] },
   map: { tracks: ['medieval_theme', 'm_egypt'], gap: [10, 20] },
-  land_baylor: { tracks: ['m_caravan', 'm_negev_desert', 'm_undesert'] },
+  // Round 13: Baylor is a folk tavern now (fiddle, flute, hand drum), no desert percussion or oud
+  land_baylor: { tracks: ['m_minstrel', 'm_feast', 'm_inn'], gap: [12, 25] },
   land_sisaliss: { tracks: ['m_hyoshi', 'm_undesert', 'm_caravan'] },
   land_walton: { tracks: ['m_town', 'medieval_theme', 'm_inn'] },
   land_embera: { tracks: ['medieval_theme', 'm_dungeon', 'm_hyoshi'] },

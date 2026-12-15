@@ -1,3 +1,4 @@
+import { shake } from './shake';
 import Phaser from 'phaser';
 import type { HouseId } from '../core/houses';
 import { Sfx } from '../core/audio';
@@ -54,7 +55,7 @@ export async function skillFx(s: Phaser.Scene, house: HouseId, from: P, to: P) {
       ring(s, to.x, to.y + 60, 0xff5030, 10, 170, 500, 8);
       ring(s, to.x, to.y + 60, 0xffc080, 6, 110, 380, 4);
       burst(s, to.x, to.y + 50, { speed: { min: 80, max: 260 }, angle: { min: 200, max: 340 }, gravityY: 500, scale: { start: 3, end: 0 }, lifespan: 700, tint: [0xc08a5a, 0xff5030], blendMode: 'NORMAL' }, 40);
-      s.cameras.main.shake(260, 0.016);
+      shake(s, 260, 0.016);
       await wait(s, 120); break;
     }
     case 'sisaliss': { // Quick Cuts: two crossing green fangs
@@ -126,7 +127,7 @@ export async function itemFx(s: Phaser.Scene, id: string, at: P[], from?: P) {
   if (id === 'fireflask') {
     Sfx.whoosh(); flash(s, 0xff5010, 0.3);
     for (const q of at) { ring(s, q.x, q.y + 50, 0xff7020, 10, 120, 500, 8); burst(s, q.x, q.y, { speed: { min: 80, max: 260 }, gravityY: -150, scale: { start: 3, end: 0 }, lifespan: 900, tint: [0xff7020, 0xffd060, 0xff3010] }, 40); }
-    Sfx.thud(); s.cameras.main.shake(260, 0.012); await wait(s, 420); return;
+    Sfx.thud(); shake(s, 260, 0.012); await wait(s, 420); return;
   }
   if (id === 'poison') {
     Sfx.hiss();

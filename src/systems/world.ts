@@ -24,18 +24,24 @@ export interface Item {
   /** weapon: attack bonus; links to the level-gated WEAPONS list */
   atk?: number;
   weapon?: string;
+  /** Round 13: ammo bundles: how many arrows you get */
+  arrows?: number;
+  /** Round 13: thrown items: 'one' foe or 'all' foes, and the damage, bleed and weaken they deal */
+  hits?: 'one' | 'all'; dmg?: number; bleed?: number; weak?: number;
+  /** Round 13: drinks and charms: cure bleeding/weakness, raise a guard, rally for N turns */
+  cure?: boolean; guard?: boolean; rally?: number;
 }
 
 /** Goods. Weapons reuse the Step 3 level-gated weapon list. */
 export const ITEMS: Item[] = [
   { id: 'tonic', name: 'Healing Tonic', kind: 'consumable', price: 8, heal: 18, desc: 'Restores 18 HP in battle.' },
   { id: 'bandage', name: 'Bandage', kind: 'consumable', price: 4, heal: 8, desc: 'Restores 8 HP and stops bleeding.' },
-  { id: 'quiver', name: 'Bundle of Arrows', kind: 'ammo', price: 8, desc: 'Ten arrows for a bow.' },
+  { id: 'quiver', name: 'Bundle of Arrows', kind: 'ammo', price: 8, arrows: 10, desc: 'Ten arrows for a bow.' },
   { id: 'arrow', name: 'Arrow', kind: 'ammo', price: 0, desc: 'One arrow. A bow shot uses one.' },
-  { id: 'draught', name: 'Healing Draught', kind: 'consumable', price: 0, heal: 26, desc: 'Brewed from redcap. Restores 26 HP.' },
-  { id: 'ox', name: 'Ox Draught', kind: 'consumable', price: 0, heal: 0, desc: 'Brewed from sunleaf. Rally for 3 turns.' },
-  { id: 'poison', name: 'Poison Vial', kind: 'consumable', price: 0, heal: 0, thrown: true, desc: 'Thrown: the foe bleeds for 4 turns and is weakened.' },
-  { id: 'fireflask', name: 'Fire Flask', kind: 'consumable', price: 0, heal: 0, thrown: true, desc: 'Thrown: 9 burning damage to every foe.' },
+  { id: 'draught', name: 'Healing Draught', kind: 'consumable', price: 16, heal: 26, desc: 'Brewed from redcap. Restores 26 HP.' },
+  { id: 'ox', name: 'Ox Draught', kind: 'consumable', price: 14, heal: 0, desc: 'Brewed from sunleaf. Rally for 3 turns.' },
+  { id: 'poison', name: 'Poison Vial', kind: 'consumable', price: 15, heal: 0, thrown: true, hits: 'one', bleed: 4, weak: 2, desc: 'Thrown: the foe bleeds for 4 turns and is weakened.' },
+  { id: 'fireflask', name: 'Fire Flask', kind: 'consumable', price: 18, heal: 0, thrown: true, hits: 'all', dmg: 9, desc: 'Thrown: 9 burning damage to every foe.' },
   { id: 'redcap', name: 'Redcap', kind: 'herb', price: 0, desc: 'A red-capped mushroom. Two brew a Healing Draught.' },
   { id: 'sunleaf', name: 'Sunleaf', kind: 'herb', price: 0, desc: 'A bright, bitter leaf. Used in the Ox Draught and the Fire Flask.' },
   { id: 'nightshade', name: 'Nightshade', kind: 'herb', price: 0, desc: 'Purple berries. Two brew a Poison Vial.' },
@@ -47,6 +53,22 @@ export const ITEMS: Item[] = [
   { id: 'mace', name: 'Iron Mace', kind: 'weapon', price: 40, atk: 3, weapon: 'mace', desc: 'Lv 4, Brawn 12. +3 attack.' },
   { id: 'quickblade', name: 'Quickblade', kind: 'weapon', price: 45, atk: 3, weapon: 'quickblade', desc: 'Lv 5, Dexterity 14. +3 attack.' },
   { id: 'greatsword', name: 'Greatsword', kind: 'weapon', price: 70, atk: 5, weapon: 'greatsword', desc: 'Lv 6 and the Heavy Star. +5 attack.' },
+  // ---- Round 13: specialised shop stock (every item works in battle or as gear) ----
+  { id: 'falchion', name: 'Baylor Steel Falchion', kind: 'weapon', price: 62, atk: 4, weapon: 'mace', desc: 'Folded red steel from the Durrah forges. Lv 4, Brawn 12. +4 attack.' },
+  { id: 'longbow', name: 'Walton Yew Longbow', kind: 'weapon', price: 48, atk: 3, weapon: 'bow', desc: 'Taller than some squires. Lv 3. +3 attack.' },
+  { id: 'brigandine', name: 'Baylor Brigandine', kind: 'armor', price: 95, def: 3, desc: 'Steel plates riveted inside red leather. -3 damage taken.' },
+  { id: 'furs', name: 'Embera Bear Furs', kind: 'armor', price: 18, def: 1, desc: 'Warm, thick and only slightly bear-scented. -1 damage taken.' },
+  { id: 'silkcloak', name: 'Sisaliss Silk Cloak', kind: 'armor', price: 24, def: 1, desc: 'Light as a rumour, tough as a grudge. -1 damage taken.' },
+  { id: 'woolcloak', name: 'Traveller’s Wool Cloak', kind: 'armor', price: 12, def: 1, desc: 'Keeps off rain, wind and the occasional knife. -1 damage taken.' },
+  { id: 'sunmantle', name: 'Sun-Blessed Mantle', kind: 'armor', price: 58, def: 2, desc: 'Prayed over for forty days. -2 damage taken.' },
+  { id: 'bodkins', name: 'Bodkin Arrows (20)', kind: 'ammo', price: 14, arrows: 20, desc: 'Twenty armour-piercing arrows, Walton-fletched.' },
+  { id: 'fireoil', name: 'Embera Fire-Oil', kind: 'consumable', price: 22, heal: 0, thrown: true, hits: 'all', dmg: 12, desc: 'Thrown: 12 burning damage to every foe.' },
+  { id: 'venom', name: 'Serpent Venom', kind: 'consumable', price: 18, heal: 0, thrown: true, hits: 'one', bleed: 5, weak: 3, desc: 'Thrown: one foe bleeds for 5 turns and is weakened for 3.' },
+  { id: 'scroll', name: 'Scroll of Unmaking', kind: 'consumable', price: 26, heal: 0, thrown: true, hits: 'one', dmg: 14, desc: 'Read aloud: 14 damage to one foe, ignoring armour.' },
+  { id: 'rune', name: 'Rune of Warding', kind: 'consumable', price: 16, heal: 6, guard: true, cure: true, desc: 'Raises a guard, clears bleeding and restores 6 HP.' },
+  { id: 'relic', name: 'Sun-Touched Relic', kind: 'consumable', price: 20, heal: 20, cure: true, desc: 'Restores 20 HP and clears bleeding and weakness.' },
+  { id: 'stew', name: 'Bowl of Hearty Stew', kind: 'consumable', price: 5, heal: 12, desc: 'Restores 12 HP. Contains at least one vegetable.' },
+  { id: 'ale', name: 'Mug of Tavern Ale', kind: 'consumable', price: 3, heal: 4, rally: 2, desc: 'Restores 4 HP and makes you braver for 2 turns.' },
   { id: 'trinket', name: 'Red Hand Token', kind: 'trinket', price: 0, desc: 'A crude red-painted token taken from a bandit of the Red Hand. Sells for a little.' },
 ];
 export const itemById = (id: string) => ITEMS.find((i) => i.id === id)!;
