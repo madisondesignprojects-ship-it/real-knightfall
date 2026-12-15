@@ -102,7 +102,7 @@ export class HomelandScene extends RoomScene {
     P.cottages.forEach(([x, v]) => cottage(x, v));
     // Round 10: every building has a type and a picture sign
     const types: BuildingType[][] = [['home', 'alchemist', 'inn', 'blacksmith'], ['stable', 'temple', 'inn', 'guard']];
-    P.cottages.forEach(([x], i) => hangSign(this, x + 13, 70, types[this.visiting ? 1 : 0][i % 4]));
+    P.cottages.forEach(([x], i) => hangSign(this, x - 4, 70, types[this.visiting ? 1 : 0][i % 4]));
     hangSign(this, P.stall + 16, 76, 'store', 105);
     // Round 6: chimney smoke drifting with the wind
     for (const [x] of P.cottages) this.add.particles(x + 12, 58, 'mote', { speedY: { min: -9, max: -5 }, speedX: { min: 2, max: 6 }, scale: { start: 1.2, end: 3.5 }, alpha: { start: 0.35, end: 0 }, lifespan: 4200, frequency: 420, tint: 0xd8d4d0 }).setDepth(101);
