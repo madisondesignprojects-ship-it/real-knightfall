@@ -159,6 +159,8 @@ export class UIScene extends Phaser.Scene {
   }
 
   update(_t: number, dt: number) {
+    // Round 13: the battle log owns the top of the screen; no objective may sit over it
+    if (this.objText.alpha > 0 && this.scene.isActive('Battle')) { this.tweens.killTweensOf(this.objText); this.objText.setAlpha(0); }
     this.menuBtn?.setVisible(!!this.pausable());
     // Round 11: full-screen menus own the top-right corner (their tabs sat under the button)
     const overlay = ['Sheet', 'Codex', 'Bag', 'Settings', 'Shop'].some((k) => this.scene.isActive(k));
@@ -311,6 +313,8 @@ export class UIScene extends Phaser.Scene {
   }
 
   objective(text: string) {
+    // Round 13: never let a late objective from the scene behind land on top of the battle log
+    if (this.scene.isActive('Battle')) { this.objText.setAlpha(0); return; }
     this.objText.setText('✎ ' + text);
     this.tweens.killTweensOf(this.objText);
     this.objText.setAlpha(0).setX(10);
